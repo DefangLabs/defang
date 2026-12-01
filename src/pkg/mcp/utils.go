@@ -13,7 +13,7 @@ import (
 const DocumentationEndpoint = "data"
 
 // AskDefangBaseURL is a var so tests can override it
-var AskDefangBaseURL = "https://ask.defang.io"
+var AskDefangBaseURL = "https://docs.defang.io"
 var KnowledgeBaseDir = client.StateDir
 
 // knowledgeBaseFilenames is the ordered list of knowledge base files to download as a fixed-size array.
