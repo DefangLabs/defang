@@ -9,7 +9,7 @@
     "defang": "bin/cli.js"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.0.0"
   },
   "keywords": ["defang", "deploy", "docker", "compose", "aws", "gcp", "azure", "cloud", "mcp", "cli"],
   "homepage": "https://defang.io",
