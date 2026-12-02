@@ -112,11 +112,10 @@ async function extractZip(
 
 function extractTarGz(tarGzFilePath: string, outputPath: string): boolean {
   try {
-    tar.extract(
+    tar.extractSync(
       {
         cwd: outputPath,
         file: tarGzFilePath,
-        sync: true,
         strict: true,
       },
       [EXECUTABLE]
