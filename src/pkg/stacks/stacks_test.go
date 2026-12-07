@@ -9,6 +9,7 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/modes"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMakeDefaultName(t *testing.T) {
@@ -475,4 +476,19 @@ func TestParamsFromMap(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestListInDirectorySkipsSubdirectories(t *testing.T) {
+	dir := t.TempDir()
+	recipes := filepath.Join(dir, Directory, "recipes")
+	require.NoError(t, os.MkdirAll(recipes, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(recipes, "file.txt"), []byte("x"), 0o600))
+
+	_, err := CreateInDirectory(dir, Parameters{Name: "beta", Provider: client.ProviderAWS, Region: "us-west-2"})
+	require.NoError(t, err)
+
+	list, err := ListInDirectory(dir)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.Equal(t, "beta", list[0].Name)
 }
