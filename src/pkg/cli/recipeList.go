@@ -7,20 +7,28 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/modes"
 	"github.com/DefangLabs/defang/src/pkg/recipes"
+	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
-// AllRecipes returns the embedded built-in recipes plus any custom recipes
-// known to Fabric. The built-in recipes always come from the embedded copies.
+// AllRecipes returns the built-in and local recipes, plus any custom recipes
+// known to Fabric. Local and built-in recipes take precedence over Fabric's.
 func AllRecipes(ctx context.Context, fabric client.FabricClient) ([]*defangv1.Recipe, error) {
-	all := recipes.List()
+	all, err := recipes.List(stacks.Directory)
+	if err != nil {
+		return nil, err
+	}
+	known := map[modes.Recipe]bool{}
+	for _, r := range all {
+		known[modes.ParseRecipe(r.GetName())] = true
+	}
 	resp, err := fabric.ListRecipes(ctx)
 	if err != nil {
 		return all, err
 	}
 	for _, r := range resp.GetRecipes() {
-		if !recipes.IsBuiltIn(modes.ParseRecipe(r.GetName())) {
+		if !known[modes.ParseRecipe(r.GetName())] {
 			all = append(all, r)
 		}
 	}
@@ -30,8 +38,8 @@ func AllRecipes(ctx context.Context, fabric client.FabricClient) ([]*defangv1.Re
 func RecipeList(ctx context.Context, fabric client.FabricClient) error {
 	all, err := AllRecipes(ctx, fabric)
 	if err != nil {
-		// Custom recipes are optional; still show the built-in ones.
-		term.Debugf("could not list custom recipes: %v", err)
+		// Fabric is optional; still show the local and built-in recipes.
+		term.Debugf("could not list all recipes: %v", err)
 	}
 	if len(all) == 0 {
 		return fmt.Errorf("no recipes found")

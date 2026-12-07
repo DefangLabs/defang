@@ -299,8 +299,10 @@ func remoteStackExists(ctx context.Context, project string, stack string) (bool,
 }
 
 func validateRecipeName(ctx context.Context, recipeName modes.Recipe) error {
-	// The built-in recipes are embedded in the CLI.
-	if recipes.IsBuiltIn(recipeName) {
+	// Local files in .defang/recipes and the built-in recipes need no Fabric.
+	if _, ok, err := recipes.Get(stacks.Directory, recipeName); err != nil {
+		return err
+	} else if ok {
 		return nil
 	}
 

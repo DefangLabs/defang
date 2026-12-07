@@ -250,10 +250,14 @@ func getRecipe(ctx context.Context, fabric client.FabricClient, recipe modes.Rec
 		// An unspecified recipe is left to the fabric to default
 		return nil, nil
 	}
-	if builtIn, ok := recipes.Get(recipe); ok {
-		return builtIn, nil
+	local, ok, err := recipes.Get(stacks.Directory, recipe)
+	if err != nil {
+		return nil, err
 	}
-	// Not a built-in recipe: look for a custom one in Fabric
+	if ok {
+		return local, nil
+	}
+	// Not a local or built-in recipe: look for a custom one in Fabric
 	rresp, err := fabric.GetRecipe(ctx, &defangv1.GetRecipeRequest{Name: recipe.String()})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get recipe for deployment mode %q: %w", recipe, err)

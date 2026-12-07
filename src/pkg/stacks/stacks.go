@@ -181,6 +181,9 @@ func ListInDirectory(workingDirectory string) ([]ListItem, error) {
 
 	var stacks []ListItem
 	for _, file := range files {
+		if file.IsDir() {
+			continue // e.g. .defang/recipes
+		}
 		filename := filename(workingDirectory, file.Name())
 		content, err := os.ReadFile(filename)
 		if err != nil {

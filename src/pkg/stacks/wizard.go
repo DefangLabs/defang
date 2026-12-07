@@ -182,12 +182,18 @@ func (w *Wizard) CollectRemainingParameters(ctx context.Context, params *Paramet
 }
 
 // activeRecipeNames returns the recipe names to offer in the wizard: the
-// embedded built-in recipes, plus any active custom recipes reported by Fabric.
-// Fabric is optional; when it is missing or unreachable only the built-ins are
-// offered.
+// built-in and local recipes, plus any active custom recipes reported by
+// Fabric. Fabric is optional; when it is missing or unreachable only the local
+// and built-in recipes are offered.
 func (w *Wizard) activeRecipeNames(ctx context.Context) []string {
+	known := map[modes.Recipe]bool{}
 	var names []string
-	for _, recipe := range recipes.List() {
+	local, err := recipes.List(Directory)
+	if err != nil {
+		term.Debugf("could not list local recipes: %v", err)
+	}
+	for _, recipe := range local {
+		known[modes.ParseRecipe(recipe.GetName())] = true
 		names = append(names, recipe.GetName())
 	}
 	if w.recipeLister != nil {
@@ -196,7 +202,7 @@ func (w *Wizard) activeRecipeNames(ctx context.Context) []string {
 			term.Debugf("could not list custom recipes: %v", err)
 		}
 		for _, recipe := range resp.GetRecipes() {
-			if recipe.GetActive() && !recipes.IsBuiltIn(modes.ParseRecipe(recipe.GetName())) {
+			if recipe.GetActive() && !known[modes.ParseRecipe(recipe.GetName())] {
 				names = append(names, recipe.GetName())
 			}
 		}
