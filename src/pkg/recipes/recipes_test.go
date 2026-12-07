@@ -3,6 +3,7 @@ package recipes
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/DefangLabs/defang/src/pkg/modes"
@@ -141,6 +142,9 @@ func TestFindDir(t *testing.T) {
 }
 
 func TestGetReturnsDirectoryReadError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("os.Chmod does not restrict directory listing on Windows")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("permissions are not enforced for root")
 	}
