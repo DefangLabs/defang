@@ -90,3 +90,52 @@ func TestList(t *testing.T) {
 	}
 	assert.Equal(t, []string{"AFFORDABLE", "BALANCED", "CUSTOM", "HIGH_AVAILABILITY"}, names)
 }
+
+func TestMixedCaseFileName(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "recipes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"Custom.yaml": "config:\n  a: 1\n", "Balanced.yaml": "config:\n  b: 2\n"} {
+		if err := os.WriteFile(filepath.Join(dir, "recipes", name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, ok, err := Get(dir, modes.ParseRecipe("custom"))
+	if err != nil || !ok || got.PulumiConfig != "config:\n  a: 1\n" {
+		t.Fatalf("Get(custom) = %v, %v, %v", got, ok, err)
+	}
+	got, _, _ = Get(dir, modes.RecipeBalanced)
+	if got.PulumiConfig != "config:\n  b: 2\n" {
+		t.Errorf("Balanced.yaml did not override the built-in: %q", got.PulumiConfig)
+	}
+	list, err := List(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range list {
+		found = found || r.Name == "CUSTOM"
+	}
+	if !found {
+		t.Errorf("List omitted Custom.yaml: %v", list)
+	}
+}
+
+func TestFindDir(t *testing.T) {
+	root := t.TempDir()
+	child := filepath.Join(root, "project", "child")
+	if err := os.MkdirAll(child, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "project", ".defang"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := FindDir(child), filepath.Join(root, "project", ".defang"); got != want {
+		t.Errorf("FindDir(child) = %q, want %q", got, want)
+	}
+	other := t.TempDir()
+	if got, want := FindDir(other), filepath.Join(other, ".defang"); got != want {
+		t.Errorf("FindDir(no .defang) = %q, want %q", got, want)
+	}
+}

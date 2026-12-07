@@ -3,6 +3,7 @@ package tools
 import (
 	"bytes"
 	"context"
+	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"os"
 	"strconv"
 
@@ -53,7 +54,10 @@ func (DefaultToolCLI) Connect(ctx context.Context, fabricAddr string) (*client.G
 }
 
 func (DefaultToolCLI) ComposeUp(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
-	return cli.ComposeUp(ctx, fabric, provider, stack, params)
+	// The agent connects on its own, so serve recipes locally here as the CLI does.
+	// The loader has already changed into the project's working directory.
+	local := client.NewLocalRecipes(fabric, func() string { return recipes.FindDir(".") })
+	return cli.ComposeUp(ctx, local, provider, stack, params)
 }
 
 func (DefaultToolCLI) Tail(ctx context.Context, provider client.Provider, projectName string, options cli.TailOptions) error {

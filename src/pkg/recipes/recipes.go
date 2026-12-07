@@ -48,8 +48,40 @@ func IsBuiltIn(r modes.Recipe) bool {
 	return ok
 }
 
+// FindDir returns the .defang directory that applies to start: the nearest
+// .defang directory in start or one of its parents, which is the one stack
+// discovery uses. If there is none it returns start/.defang.
+func FindDir(start string) string {
+	abs, err := filepath.Abs(start)
+	if err != nil {
+		return ".defang"
+	}
+	for dir := abs; ; {
+		candidate := filepath.Join(dir, ".defang")
+		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+			return candidate
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return filepath.Join(abs, ".defang")
+		}
+		dir = parent
+	}
+}
+
+// localFile returns the path of the local file for the recipe. The file name is
+// matched case-insensitively, so Balanced.yaml and CUSTOM.yaml are found on a
+// case-sensitive file system; if no file exists, the lowercase name is used.
 func localFile(defangDir string, r modes.Recipe) string {
-	return filepath.Join(defangDir, subdirectory, strings.ToLower(r.String())+".yaml")
+	want := strings.ToLower(r.String()) + ".yaml"
+	if entries, err := os.ReadDir(filepath.Join(defangDir, subdirectory)); err == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.ToLower(entry.Name()) == want {
+				return filepath.Join(defangDir, subdirectory, entry.Name())
+			}
+		}
+	}
+	return filepath.Join(defangDir, subdirectory, want)
 }
 
 // Get returns the recipe with the given name: the local file in
@@ -97,7 +129,7 @@ func List(defangDir string) ([]*defangv1.Recipe, error) {
 		return nil, err
 	}
 	for _, entry := range entries {
-		if name, ok := strings.CutSuffix(entry.Name(), ".yaml"); ok && !entry.IsDir() {
+		if name, ok := strings.CutSuffix(strings.ToLower(entry.Name()), ".yaml"); ok && !entry.IsDir() {
 			names[modes.ParseRecipe(name)] = true
 		}
 	}

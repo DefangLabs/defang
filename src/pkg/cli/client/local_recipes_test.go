@@ -10,7 +10,7 @@ import (
 )
 
 func TestLocalRecipes(t *testing.T) {
-	l := NewLocalRecipes(MockFabricClient{}, t.TempDir())
+	l := NewLocalRecipes(MockFabricClient{}, constDir(t.TempDir()))
 
 	t.Run("built-ins", func(t *testing.T) {
 		resp, err := l.GetRecipe(t.Context(), &defangv1.GetRecipeRequest{Name: "balanced"})
@@ -58,3 +58,5 @@ func TestLocalRecipes(t *testing.T) {
 		}
 	})
 }
+
+func constDir(dir string) func() string { return func() string { return dir } }
