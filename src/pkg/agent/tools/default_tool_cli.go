@@ -40,7 +40,9 @@ func (DefaultToolCLI) ConfigSet(ctx context.Context, projectName string, provide
 }
 
 func (DefaultToolCLI) RunEstimate(ctx context.Context, project *compose.Project, fabric *client.GrpcClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
-	return cli.RunEstimate(ctx, project, fabric, provider, providerId, region, mode)
+	// Preview carries the recipe resolved here, so serve it locally like the CLI does.
+	local := client.NewLocalRecipes(fabric, func() string { return recipes.FindDir(".") })
+	return cli.RunEstimate(ctx, project, local, provider, providerId, region, mode)
 }
 
 func (DefaultToolCLI) ListConfig(ctx context.Context, provider client.Provider, projectName string) (*defangv1.Secrets, error) {
