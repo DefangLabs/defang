@@ -72,16 +72,20 @@ func FindDir(start string) string {
 // localFile returns the path of the local file for the recipe. The file name is
 // matched case-insensitively, so Balanced.yaml and CUSTOM.yaml are found on a
 // case-sensitive file system; if no file exists, the lowercase name is used.
-func localFile(defangDir string, r modes.Recipe) string {
+// An error is returned when the recipes directory exists but can't be listed.
+func localFile(defangDir string, r modes.Recipe) (string, error) {
 	want := strings.ToLower(r.String()) + ".yaml"
-	if entries, err := os.ReadDir(filepath.Join(defangDir, subdirectory)); err == nil {
-		for _, entry := range entries {
-			if !entry.IsDir() && strings.ToLower(entry.Name()) == want {
-				return filepath.Join(defangDir, subdirectory, entry.Name())
-			}
+	dir := filepath.Join(defangDir, subdirectory)
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("failed to read recipes directory: %w", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.ToLower(entry.Name()) == want {
+			return filepath.Join(dir, entry.Name()), nil
 		}
 	}
-	return filepath.Join(defangDir, subdirectory, want)
+	return filepath.Join(dir, want), nil
 }
 
 // Get returns the recipe with the given name: the local file in
@@ -91,13 +95,17 @@ func Get(defangDir string, r modes.Recipe) (*defangv1.Recipe, bool, error) {
 	if !validName.MatchString(r.String()) {
 		return nil, false, nil
 	}
-	data, err := os.ReadFile(localFile(defangDir, r))
+	path, err := localFile(defangDir, r)
+	if err != nil {
+		return nil, false, err
+	}
+	data, err := os.ReadFile(path)
 	if err == nil {
 		var doc struct {
 			Config map[string]any `yaml:"config"`
 		}
 		if err := yaml.Unmarshal(data, &doc); err != nil {
-			return nil, false, fmt.Errorf("invalid recipe %s: %w", localFile(defangDir, r), err)
+			return nil, false, fmt.Errorf("invalid recipe %s: %w", path, err)
 		}
 		return &defangv1.Recipe{Name: r.String(), PulumiConfig: string(data), Active: true}, true, nil
 	}
@@ -163,5 +171,9 @@ func Put(defangDir string, r modes.Recipe, pulumiConfig string) error {
 	if err := os.MkdirAll(filepath.Join(defangDir, subdirectory), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(localFile(defangDir, r), []byte(pulumiConfig), 0o644)
+	path, err := localFile(defangDir, r)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(pulumiConfig), 0o644)
 }

@@ -139,3 +139,17 @@ func TestFindDir(t *testing.T) {
 		t.Errorf("FindDir(no .defang) = %q, want %q", got, want)
 	}
 }
+
+func TestGetReturnsDirectoryReadError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	dir := t.TempDir()
+	writeRecipe(t, dir, "balanced.yaml", "config:\n  a: 1\n")
+	recipesDir := filepath.Join(dir, "recipes")
+	require.NoError(t, os.Chmod(recipesDir, 0o300)) // traversable and writable, not listable
+	t.Cleanup(func() { _ = os.Chmod(recipesDir, 0o755) })
+	_, _, err := Get(dir, modes.RecipeBalanced)
+	require.Error(t, err)
+	assert.Error(t, Put(dir, modes.RecipeBalanced, "config: {}\n"))
+}
