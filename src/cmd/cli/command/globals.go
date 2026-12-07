@@ -164,3 +164,12 @@ func (global *GlobalConfig) ToMap() map[string]string {
 	m["DEFANG_VERBOSE"] = strconv.FormatBool(global.Verbose)
 	return m
 }
+
+// withLocalRecipes makes the client serve recipes from the built-in recipes and
+// the .defang/recipes folder instead of from the backend.
+func withLocalRecipes(fabric client.FabricClient) client.FabricClient {
+	if fabric == nil {
+		return nil
+	}
+	return client.NewLocalRecipes(fabric, stacks.Directory)
+}
