@@ -8,6 +8,7 @@ import (
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/modes"
+	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -479,6 +480,7 @@ func TestParamsFromMap(t *testing.T) {
 }
 
 func TestListInDirectorySkipsSubdirectories(t *testing.T) {
+	term.SetupTestTerm(t)
 	dir := t.TempDir()
 	recipes := filepath.Join(dir, Directory, "recipes")
 	require.NoError(t, os.MkdirAll(recipes, 0o700))
@@ -491,4 +493,5 @@ func TestListInDirectorySkipsSubdirectories(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	assert.Equal(t, "beta", list[0].Name)
+	assert.False(t, term.HadWarnings(), "subdirectory must be skipped silently")
 }
