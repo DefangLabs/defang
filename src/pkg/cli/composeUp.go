@@ -9,6 +9,7 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
 	"github.com/DefangLabs/defang/src/pkg/dryrun"
 	"github.com/DefangLabs/defang/src/pkg/modes"
+	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
@@ -249,6 +250,10 @@ func getRecipe(ctx context.Context, fabric client.FabricClient, recipe modes.Rec
 		// An unspecified recipe is left to the fabric to default
 		return nil, nil
 	}
+	if builtIn, ok := recipes.Get(recipe); ok {
+		return builtIn, nil
+	}
+	// Not a built-in recipe: look for a custom one in Fabric
 	rresp, err := fabric.GetRecipe(ctx, &defangv1.GetRecipeRequest{Name: recipe.String()})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get recipe for deployment mode %q: %w", recipe, err)

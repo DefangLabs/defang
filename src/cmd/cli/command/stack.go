@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/modes"
+	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
@@ -298,15 +299,20 @@ func remoteStackExists(ctx context.Context, project string, stack string) (bool,
 }
 
 func validateRecipeName(ctx context.Context, recipeName modes.Recipe) error {
-	// Validate the recipe name by fetching the list from the server.
-	resp, err := global.Client.ListRecipes(ctx)
+	// The built-in recipes are embedded in the CLI.
+	if recipes.IsBuiltIn(recipeName) {
+		return nil
+	}
+
+	// Anything else must be a custom recipe known to Fabric.
+	all, err := cli.AllRecipes(ctx, global.Client)
 	if err != nil {
 		term.Warnf("unable to validate recipe %q: %v", recipeName, err)
 		return nil
 	}
 
 	var activeRecipes []string
-	for _, r := range resp.GetRecipes() {
+	for _, r := range all {
 		if modes.ParseRecipe(r.GetName()) == recipeName {
 			if !r.GetActive() {
 				term.Warnf("recipe %q is currently deactivated", recipeName)

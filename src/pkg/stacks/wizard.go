@@ -14,6 +14,7 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/elicitations"
 	"github.com/DefangLabs/defang/src/pkg/modes"
+	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
@@ -94,16 +95,13 @@ func (w *Wizard) CollectRemainingParameters(ctx context.Context, params *Paramet
 	}
 
 	if params.Recipe == modes.RecipeUnspecified && params.Provider != client.ProviderDefang {
-		// Skip the prompt entirely when Fabric reports no active recipes.
-		if recipeNames := w.activeRecipeNames(ctx); len(recipeNames) > 0 {
-			recipeName, err := w.ec.RequestEnum(ctx, "Which recipe (deployment mode) do you want to deploy with?", "recipe",
-				recipeNames,
-			)
-			if err != nil {
-				return nil, fmt.Errorf("failed to elicit deployment mode: %w", err)
-			}
-			params.Recipe = modes.ParseRecipe(recipeName)
+		recipeName, err := w.ec.RequestEnum(ctx, "Which recipe (deployment mode) do you want to deploy with?", "recipe",
+			w.activeRecipeNames(ctx),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to elicit deployment mode: %w", err)
 		}
+		params.Recipe = modes.ParseRecipe(recipeName)
 	}
 
 	if params.Name == "" {
@@ -183,24 +181,24 @@ func (w *Wizard) CollectRemainingParameters(ctx context.Context, params *Paramet
 	return params, nil
 }
 
-// activeRecipeNames returns the recipe names to offer in the wizard, fetched
-// from Fabric. When no recipe lister is configured or Fabric is unreachable it
-// falls back to the (non-empty) built-in deployment modes. When Fabric reports
-// zero active recipes it returns an empty slice, signalling the caller to skip
-// the recipe prompt.
+// activeRecipeNames returns the recipe names to offer in the wizard: the
+// embedded built-in recipes, plus any active custom recipes reported by Fabric.
+// Fabric is optional; when it is missing or unreachable only the built-ins are
+// offered.
 func (w *Wizard) activeRecipeNames(ctx context.Context) []string {
-	if w.recipeLister == nil {
-		return modes.AllDeploymentModes()
-	}
-	resp, err := w.recipeLister.ListRecipes(ctx)
-	if err != nil {
-		term.Debugf("could not list recipes, falling back to built-in modes: %v", err)
-		return modes.AllDeploymentModes()
-	}
 	var names []string
-	for _, recipe := range resp.GetRecipes() {
-		if recipe.GetActive() {
-			names = append(names, recipe.GetName())
+	for _, recipe := range recipes.List() {
+		names = append(names, recipe.GetName())
+	}
+	if w.recipeLister != nil {
+		resp, err := w.recipeLister.ListRecipes(ctx)
+		if err != nil {
+			term.Debugf("could not list custom recipes: %v", err)
+		}
+		for _, recipe := range resp.GetRecipes() {
+			if recipe.GetActive() && !recipes.IsBuiltIn(modes.ParseRecipe(recipe.GetName())) {
+				names = append(names, recipe.GetName())
+			}
 		}
 	}
 	sort.Strings(names)

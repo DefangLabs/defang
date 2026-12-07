@@ -188,7 +188,7 @@ func TestComposeUp(t *testing.T) {
 	t.Run("inactive recipe", func(t *testing.T) {
 		inactiveClient := client.MockFabricClient{
 			DelegateDomain: "example.com",
-			Recipe:         &defangv1.Recipe{Name: "AFFORDABLE", Active: false},
+			Recipe:         &defangv1.Recipe{Name: "CUSTOM", Active: false}, // built-in recipes are always active
 		}
 		newProvider := func() *mockDeployProvider {
 			return &mockDeployProvider{MockProvider: client.MockProvider{UploadUrl: server.URL + "/"}}
@@ -196,11 +196,11 @@ func TestComposeUp(t *testing.T) {
 
 		t.Run("cannot deploy", func(t *testing.T) {
 			_, _, err := ComposeUp(t.Context(), inactiveClient, newProvider(), stack, ComposeUpParams{
-				Recipe:     modes.RecipeAffordable,
+				Recipe:     modes.ParseRecipe("custom"),
 				Project:    proj,
 				UploadMode: compose.UploadModeDigest,
 			})
-			require.ErrorContains(t, err, `recipe "AFFORDABLE" is not active`)
+			require.ErrorContains(t, err, `recipe "CUSTOM" is not active`)
 		})
 
 		// Teams can estimate/preview an inactive recipe to decide whether to activate it.
@@ -214,7 +214,7 @@ func TestComposeUp(t *testing.T) {
 		for _, tc := range allowed {
 			t.Run(tc.name, func(t *testing.T) {
 				_, _, err := ComposeUp(t.Context(), inactiveClient, newProvider(), stack, ComposeUpParams{
-					Recipe:     modes.RecipeAffordable,
+					Recipe:     modes.ParseRecipe("custom"),
 					Project:    proj,
 					UploadMode: tc.mode,
 				})

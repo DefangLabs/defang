@@ -5,11 +5,16 @@ import (
 	"fmt"
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
+	"github.com/DefangLabs/defang/src/pkg/modes"
+	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
 func RecipeActivate(ctx context.Context, fabric client.FabricClient, name string, active bool) error {
+	if recipes.IsBuiltIn(modes.ParseRecipe(name)) {
+		return fmt.Errorf("recipe %q is built in and always active", name)
+	}
 	resp, err := fabric.GetRecipe(ctx, &defangv1.GetRecipeRequest{Name: name})
 	if err != nil {
 		return fmt.Errorf("failed to get recipe: %w", err)

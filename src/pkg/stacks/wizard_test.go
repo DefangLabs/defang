@@ -833,36 +833,37 @@ func (m *mockRecipeLister) ListRecipes(ctx context.Context) (*defangv1.ListRecip
 }
 
 func TestWizardRecipeOptions(t *testing.T) {
+	builtIns := []string{"AFFORDABLE", "BALANCED", "HIGH_AVAILABILITY"}
 	tests := []struct {
 		name            string
 		recipeLister    RecipeLister
-		expectedOptions []string // nil means the recipe prompt should be skipped
+		expectedOptions []string
 	}{
 		{
-			name: "active recipes from Fabric, sorted and filtered",
+			name: "built-in recipes plus active custom recipes from Fabric, sorted and filtered",
 			recipeLister: &mockRecipeLister{resp: &defangv1.ListRecipesResponse{Recipes: []*defangv1.Recipe{
-				{Name: "PRODUCTION", Active: true},
+				{Name: "CUSTOM", Active: true},
 				{Name: "LEGACY", Active: false},
-				{Name: "AFFORDABLE", Active: true},
+				{Name: "AFFORDABLE", Active: false}, // built-ins always come from the embedded copies
 			}}},
-			expectedOptions: []string{"AFFORDABLE", "PRODUCTION"},
+			expectedOptions: []string{"AFFORDABLE", "BALANCED", "CUSTOM", "HIGH_AVAILABILITY"},
 		},
 		{
-			name:            "nil recipe lister falls back to built-in modes",
+			name:            "nil recipe lister offers only built-in recipes",
 			recipeLister:    nil,
-			expectedOptions: modes.AllDeploymentModes(),
+			expectedOptions: builtIns,
 		},
 		{
-			name:            "Fabric error falls back to built-in modes",
+			name:            "Fabric error offers only built-in recipes",
 			recipeLister:    &mockRecipeLister{err: errors.New("fabric unreachable")},
-			expectedOptions: modes.AllDeploymentModes(),
+			expectedOptions: builtIns,
 		},
 		{
-			name: "no active recipes skips the prompt",
+			name: "only inactive custom recipes offers only built-in recipes",
 			recipeLister: &mockRecipeLister{resp: &defangv1.ListRecipesResponse{Recipes: []*defangv1.Recipe{
 				{Name: "LEGACY", Active: false},
 			}}},
-			expectedOptions: nil,
+			expectedOptions: builtIns,
 		},
 	}
 
@@ -874,10 +875,8 @@ func TestWizardRecipeOptions(t *testing.T) {
 			mockController.defaultResponses["stack_name"] = "awsuseast1"
 			mockController.defaultResponses["aws_profile"] = "default"
 			mockController.enumResponses["aws_profile"] = "default"
-			if tt.expectedOptions != nil {
-				// Answer the recipe prompt with whatever the first offered option is.
-				mockController.enumResponses["recipe"] = tt.expectedOptions[0]
-			}
+			// Answer the recipe prompt with whatever the first offered option is.
+			mockController.enumResponses["recipe"] = tt.expectedOptions[0]
 			t.Setenv("AWS_PROFILE", "default")
 
 			wizard := NewWizard(mockController, tt.recipeLister)
@@ -885,10 +884,7 @@ func TestWizardRecipeOptions(t *testing.T) {
 			assert.NoError(t, err)
 
 			assert.Equal(t, tt.expectedOptions, mockController.enumOptions["recipe"], "recipe options mismatch")
-			if tt.expectedOptions == nil {
-				assert.NotContains(t, mockController.callOrder, "RequestEnum:mode", "recipe prompt should be skipped")
-				assert.Equal(t, modes.RecipeUnspecified, result.Recipe, "mode should be left unspecified")
-			}
+			assert.Equal(t, modes.ParseRecipe(tt.expectedOptions[0]), result.Recipe)
 		})
 	}
 }
