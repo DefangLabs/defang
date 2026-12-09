@@ -53,7 +53,7 @@ func printActiveWorkspace(cmd *cobra.Command) {
 		term.Debug("Unable to determine active workspace:", err)
 		return
 	}
-	global.Client = fabric
+	global.Client = withLocalRecipes(fabric)
 	track.Tracker = fabric
 
 	data, err := cli.FetchAccountInfo(ctx, fabric, nil, global.FabricAddr, global.TenantSelection, global.HasTty)

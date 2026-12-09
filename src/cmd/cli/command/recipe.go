@@ -1,8 +1,6 @@
 package command
 
 import (
-	"errors"
-
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/spf13/cobra"
 )
@@ -17,10 +15,6 @@ func makeRecipeCmd() *cobra.Command {
 	recipeCmd.AddCommand(recipeListCmd)
 	recipeShowCmd := makeRecipeShowCmd()
 	recipeCmd.AddCommand(recipeShowCmd)
-	recipeDeactivateCmd := makeRecipeDeactivateCmd()
-	recipeCmd.AddCommand(recipeDeactivateCmd)
-	recipeActivateCmd := makeRecipeActivateCmd()
-	recipeCmd.AddCommand(recipeActivateCmd)
 	return recipeCmd
 }
 
@@ -52,42 +46,4 @@ func makeRecipeListCmd() *cobra.Command {
 		},
 	}
 	return recipeListCmd
-}
-
-func makeRecipeDeactivateCmd() *cobra.Command {
-	var recipeArchiveCmd = &cobra.Command{
-		Use:         "deactivate [RECIPE_NAME...]",
-		Aliases:     []string{"remove", "rm", "delete", "del", "disable", "archive"},
-		Annotations: authNeededAlways,
-		Args:        cobra.MinimumNArgs(1),
-		Short:       "Deactivates a recipe in the current workspace",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx := cmd.Context()
-			var errs []error
-			for _, name := range args {
-				errs = append(errs, cli.RecipeActivate(ctx, global.Client, name, false))
-			}
-			return errors.Join(errs...)
-		},
-	}
-	return recipeArchiveCmd
-}
-
-func makeRecipeActivateCmd() *cobra.Command {
-	var recipeUnarchiveCmd = &cobra.Command{
-		Use:         "activate [RECIPE_NAME...]",
-		Aliases:     []string{"restore", "enable", "undelete", "unarchive"},
-		Annotations: authNeededAlways,
-		Args:        cobra.MinimumNArgs(1),
-		Short:       "Activates a recipe in the current workspace",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx := cmd.Context()
-			var errs []error
-			for _, name := range args {
-				errs = append(errs, cli.RecipeActivate(ctx, global.Client, name, true))
-			}
-			return errors.Join(errs...)
-		},
-	}
-	return recipeUnarchiveCmd
 }

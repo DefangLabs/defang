@@ -1,0 +1,205 @@
+# Staging; omitted settings use development defaults.
+config:
+  pulumi:autonaming: # BYOC replaces the Defang prefix.
+    pattern: "Defang-${project}-${stack}-${name}-${hex(7)}"
+    providers:
+      aws:
+        resources:
+          "aws:lb/loadBalancer:LoadBalancer": { pattern: "${project}-${stack}-${hex(4)}" }
+          "aws:lb/targetGroup:TargetGroup": { pattern: "${name}-${hex(4)}" }
+          "aws:ecs/service:Service": { pattern: "${name}-${hex(7)}" } # Already scoped to a cluster.
+          "aws:elasticache/subnetGroup:SubnetGroup": { pattern: "defang-${project}-${stack}-${name}-${hex(7)}" }
+          "aws:ecr/repository:Repository": { pattern: "defang-${project}-${stack}-${name}-${hex(7)}" }
+          "aws:rds/subnetGroup:SubnetGroup": { pattern: "defang-${project}-${stack}-${name}-${hex(7)}" }
+      azure-native:
+        resources:
+          "azure-native:containerregistry:Registry": { pattern: "${name}${stack}${hex(7)}" } # Alphanumeric, 5-50 chars.
+          "azure-native:containerregistry:Task": { pattern: "${name}-${hex(7)}" }
+          "azure-native:app:ManagedEnvironment": { pattern: "Defang-${project}-${stack}-${hex(7)}" }
+          "azure-native:operationalinsights:Workspace": { pattern: "Defang-${project}-${stack}-${hex(7)}" } # 4-63 chars; avoid repeating the project.
+      scaleway:
+        resources:
+          "scaleway:registry/namespace:Namespace": { pattern: "defang-${name}-${hex(7)}" }
+      gcp: # Lowercase, up to 63 chars.
+        pattern: "defang-${project}-${stack}-${name}-${hex(7)}"
+        resources:
+          "gcp:serviceaccount/account:Account": { pattern: "${name}-${hex(4)}" }
+          "gcp:cloudrunv2/service:Service": { pattern: "${project}-${stack}-${name}-${hex(7)}" } # Up to 49 chars.
+          "gcp:redis/instance:Instance": { pattern: "${project}-${name}-${hex(7)}" } # Up to 40 chars.
+  defang-aws:log-retention-days: 7
+  defang-aws:deregistration-delay: 30
+  defang-aws:health-check-interval: 30
+  defang-aws:health-check-threshold: 3
+  defang-aws:http-redirect-to-https: "HTTP_301"
+  defang-aws:min-healthy-percent: 50
+  defang-aws:nat-gateway-strategy: "Single" # Share egress to limit cost.
+  defang-aws:number-of-availability-zones: 3
+  defang-gcp:ingress: "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER" # Use the load balancer.
+  defang-gcp:launch-stage: "BETA"
+  defang-gcp:max-replicas: 10
+  defang-gcp:min-healthy-percent: 50
+  defang-gcp:ssl-mode: "ENCRYPTED_ONLY"
+  defang-azure:log-retention-days: 7 # Minimum 30 days.
+  defang-azure:max-replicas: 10
+  defang-azure:min-healthy-percent: 50
+  defang-scaleway:log-retention-days: 7
+  defang-aws:models:
+    chat-default:
+      - model: "us.amazon.nova-2-lite-v1:0"
+        role: "chat"
+    chat-large:
+      - model: "zai.glm-5"
+        role: "chat"
+    embedding-default:
+      - model: "amazon.titan-embed-text-v2:0"
+        role: "embedding"
+  defang-gcp:models: # Omitted locations use the stack region.
+    chat-default:
+      - model: "gemini-3.5-flash"
+        location: "global"
+        role: "chat"
+    chat-large:
+      - model: "gemini-3.1-pro-preview"
+        location: "global"
+        role: "chat"
+    embedding-default:
+      - model: "gemini-embedding-001"
+        role: "embedding"
+  defang-azure:models: # Try candidates in order; previews allowed.
+    chat-default:
+      - model: "gpt-5.1"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-5"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-5-mini"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4.1"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4.1-mini"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4o"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4o-mini"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-35-turbo"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "Phi-4"
+        format: "Microsoft"
+        role: "chat"
+        allow-preview: true
+      - model: "DeepSeek-V3"
+        format: "DeepSeek"
+        role: "chat"
+        allow-preview: true
+      - model: "Mistral-small"
+        format: "Mistral AI"
+        role: "chat"
+        allow-preview: true
+      - model: "Meta-Llama-3.1-8B-Instruct"
+        format: "Meta"
+        role: "chat"
+        allow-preview: true
+    chat-large:
+      - model: "gpt-5.1"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-5"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-5-mini"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4.1"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4.1-mini"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4o"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4o-mini"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-4"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "gpt-35-turbo"
+        format: "OpenAI"
+        role: "chat"
+        allow-preview: true
+      - model: "Phi-4"
+        format: "Microsoft"
+        role: "chat"
+        allow-preview: true
+      - model: "DeepSeek-V3"
+        format: "DeepSeek"
+        role: "chat"
+        allow-preview: true
+      - model: "Mistral-small"
+        format: "Mistral AI"
+        role: "chat"
+        allow-preview: true
+      - model: "Meta-Llama-3.1-8B-Instruct"
+        format: "Meta"
+        role: "chat"
+        allow-preview: true
+    embedding-default:
+      - model: "text-embedding-3-small"
+        format: "OpenAI"
+        role: "embedding"
+        allow-preview: true
+      - model: "text-embedding-3-large"
+        format: "OpenAI"
+        role: "embedding"
+        allow-preview: true
+      - model: "text-embedding-ada-002"
+        format: "OpenAI"
+        role: "embedding"
+        allow-preview: true
+      - model: "Cohere-embed-v3-english"
+        format: "Cohere"
+        role: "embedding"
+        allow-preview: true
+      - model: "Cohere-embed-v3-multilingual"
+        format: "Cohere"
+        role: "embedding"
+        allow-preview: true
+  defang-scaleway:models: # Both chat aliases use the same target.
+    chat-default:
+      - model: "qwen3-235b-a22b-instruct-2507"
+        role: "chat"
+    chat-large:
+      - model: "qwen3-235b-a22b-instruct-2507"
+        role: "chat"
+    embedding-default:
+      - model: "bge-multilingual-gemma2"
+        role: "embedding"
