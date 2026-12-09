@@ -47,9 +47,10 @@ type StackConfig = tools.StackConfig
 
 // NewDefangMCPServer returns a new MCPServer instance with all resources, tools registered.
 func NewDefangMCPServer(version string, client MCPClient, cli agentTools.CLIInterface, config StackConfig) (*server.MCPServer, error) {
-	// Setup knowledge base
+	// Setup knowledge base. Not fatal: the knowledge base resources are read
+	// lazily, and a previously downloaded copy is kept if the download fails.
 	if err := SetupKnowledgeBase(); err != nil {
-		return nil, fmt.Errorf("failed to setup knowledge base: %w", err)
+		term.Warnf("Could not update the knowledge base; MCP docs resources may be missing or outdated: %v", err)
 	}
 
 	var elicitationsController *elicitations.Controller

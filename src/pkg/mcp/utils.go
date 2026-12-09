@@ -5,20 +5,22 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/term"
 )
 
-const DocumentationEndpoint = "data"
-
-// AskDefangBaseURL is a var so tests can override it
-var AskDefangBaseURL = "https://ask.defang.io"
+// KnowledgeBaseBaseURL is where the knowledge base files are published (built by
+// the defang-docs CI and served by GitHub Pages). It is a var so tests can override it.
+var KnowledgeBaseBaseURL = "https://docs.defang.io"
 var KnowledgeBaseDir = client.StateDir
 
 // knowledgeBaseFilenames is the ordered list of knowledge base files to download as a fixed-size array.
 var knowledgeBaseFilenames = [...]string{"knowledge_base.json", "samples_examples.json"}
 
+// SetupKnowledgeBase downloads the knowledge base files into KnowledgeBaseDir.
+// A previously downloaded copy is left untouched if a download fails.
 func SetupKnowledgeBase() error {
 	term.Debug("Setting up knowledge base")
 	term.Debugf("Attempting to download knowledge base files: %v", knowledgeBaseFilenames)
@@ -32,8 +34,7 @@ func SetupKnowledgeBase() error {
 
 	for _, filename := range knowledgeBaseFilenames {
 		term.Debugf("Downloading knowledge base file: %s", filename)
-		err := downloadKnowledgeBase(KnowledgeBaseDir+"/"+filename, "/"+DocumentationEndpoint+"/"+filename)
-		if err != nil {
+		if err := downloadKnowledgeBase(filepath.Join(KnowledgeBaseDir, filename), "/"+filename); err != nil {
 			term.Error("Failed to download knowledge base file", "error", err, "filename", filename)
 			return err
 		}
@@ -43,39 +44,33 @@ func SetupKnowledgeBase() error {
 	return nil
 }
 
-func downloadKnowledgeBase(filepath string, path string) (err error) {
-	// Create the file
-	out, err := os.Create(filepath)
-	term.Debugf("Creating file: %s", filepath)
-	if err != nil {
-		term.Error("Failed to create file", "error", err, "filepath", filepath)
-		return err
-	}
-	defer out.Close()
-
-	// Get the data
-	resp, err := http.Get(AskDefangBaseURL + path)
+// downloadKnowledgeBase fetches path and atomically replaces dest with it.
+func downloadKnowledgeBase(dest string, path string) (err error) {
+	resp, err := http.Get(KnowledgeBaseBaseURL + path)
 	term.Debugf("Downloading file: %s", path)
 	if err != nil {
-		term.Error("Failed to download file", "error", err, "url", path)
 		return err
 	}
 	defer resp.Body.Close()
 
-	// Check server response
 	term.Debugf("Checking server response: %s", resp.Status)
 	if resp.StatusCode != http.StatusOK {
-		term.Error("Failed to download file", "error", fmt.Errorf("bad status: %s", resp.Status), "url", path)
 		return fmt.Errorf("bad status: %s", resp.Status)
 	}
 
-	// Writer the body to file
-	term.Debugf("Copying Using IO Copy: %s", filepath)
-	_, err = io.Copy(out, resp.Body)
+	// Write to a temp file next to the target, then rename, so a failed or
+	// partial download never clobbers a previously downloaded copy.
+	out, err := os.CreateTemp(filepath.Dir(dest), ".download-*")
 	if err != nil {
-		term.Error("Failed to write file", "error", err, "filepath", filepath)
 		return err
 	}
-
-	return nil
+	defer os.Remove(out.Name()) // no-op after a successful rename
+	if _, err = io.Copy(out, resp.Body); err != nil {
+		out.Close()
+		return err
+	}
+	if err = out.Close(); err != nil {
+		return err
+	}
+	return os.Rename(out.Name(), dest)
 }
