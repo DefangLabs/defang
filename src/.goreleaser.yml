@@ -12,6 +12,11 @@ builds:
       - arm64
     flags:
       - -trimpath
+    # Setting ldflags replaces GoReleaser's defaults, so -s -w and the version are repeated here (main has no commit/date vars).
+    # The Segment write key is public (send-only), like the ones in our frontends.
+    ldflags: &ldflags
+      - -s -w -X main.version={{ .Version }}
+      - -X github.com/DefangLabs/defang/src/pkg/cli/client.segmentWriteKey={{ envOrDefault "SEGMENT_WRITE_KEY" "" }}
 
   - id: defang-linux
     main: ./cmd/cli
@@ -23,6 +28,7 @@ builds:
       - arm64
     flags:
       - -trimpath
+    ldflags: *ldflags
 
   - id: defang-win
     main: ./cmd/cli
@@ -34,6 +40,7 @@ builds:
       - arm64
     flags:
       - -trimpath
+    ldflags: *ldflags
 
 source:
   enabled: false

@@ -2,11 +2,8 @@ package client
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"runtime"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/auth"
@@ -17,8 +14,9 @@ import (
 )
 
 type GrpcClient struct {
-	anonID string
-	client defangv1connect.FabricControllerClient
+	anonID  string
+	client  defangv1connect.FabricControllerClient
+	segment segmentTracker
 
 	requestedTenant types.TenantNameOrID
 	Tenant          types.TenantLabel
@@ -42,9 +40,11 @@ func NewGrpcClient(host, accessToken string, requestedTenant types.TenantNameOrI
 		),
 	)
 
+	anonID := GetAnonID()
 	return &GrpcClient{
 		client:          fabricClient,
-		anonID:          GetAnonID(),
+		anonID:          anonID,
+		segment:         newSegmentTracker(anonID, accessToken, requestedTenant),
 		requestedTenant: requestedTenant,
 	}
 }
@@ -151,25 +151,9 @@ func (g GrpcClient) Debug(ctx context.Context, req *defangv1.DebugRequest) (*def
 	return getMsg(g.client.Debug(ctx, connect.NewRequest(req)))
 }
 
+// Track sends the event directly to Segment (it used to go through Fabric).
 func (g GrpcClient) Track(event string, properties ...Property) error {
-	// Convert map[string]any to map[string]string
-	var props map[string]string
-	if len(properties) > 0 {
-		props = make(map[string]string, len(properties))
-		for _, p := range properties {
-			props[p.Name] = fmt.Sprint(p.Value)
-		}
-	}
-	context, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	_, err := g.client.Track(context, &connect.Request[defangv1.TrackRequest]{Msg: &defangv1.TrackRequest{
-		AnonId:     g.anonID,
-		Event:      event,
-		Properties: props,
-		Os:         runtime.GOOS,
-		Arch:       runtime.GOARCH,
-	}})
-	return err
+	return g.segment.Track(event, properties...)
 }
 
 func (g GrpcClient) CheckLoginAndToS(ctx context.Context) error {

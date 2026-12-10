@@ -86,6 +86,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_KEY: ${{ secrets.GORELEASER_KEY }}
           NIGHTLY: true
+          SEGMENT_WRITE_KEY: ${{ vars.SEGMENT_WRITE_KEY }} # public (send-only) key
 
       - name: Slack Notification
         if: failure()
