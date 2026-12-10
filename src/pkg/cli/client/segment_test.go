@@ -5,9 +5,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"runtime"
 	"testing"
 
+	"github.com/aws/smithy-go/ptr"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -96,5 +98,36 @@ func TestSegmentTrackerError(t *testing.T) {
 	tracker.writeKey = "write-key"
 	if err := tracker.Track("Test Event"); err == nil {
 		t.Error("expected error for non-2xx response")
+	}
+}
+
+func TestSegmentTrackerWriteKeySelection(t *testing.T) {
+	tests := []struct {
+		name     string
+		buildKey string
+		envKey   *string // nil means unset
+		want     string
+	}{
+		{name: "no key", want: ""},
+		{name: "build-time key", buildKey: "build-key", want: "build-key"},
+		{name: "env overrides build-time key", buildKey: "build-key", envKey: ptr.String("env-key"), want: "env-key"},
+		{name: "empty env disables tracking", buildKey: "build-key", envKey: ptr.String(""), want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			oldKey := segmentWriteKey
+			t.Cleanup(func() { segmentWriteKey = oldKey })
+			segmentWriteKey = tt.buildKey
+			if tt.envKey == nil {
+				t.Setenv("DEFANG_SEGMENT_WRITE_KEY", "") // registers restore of the ambient value
+				os.Unsetenv("DEFANG_SEGMENT_WRITE_KEY")
+			} else {
+				t.Setenv("DEFANG_SEGMENT_WRITE_KEY", *tt.envKey)
+			}
+
+			if got := newSegmentTracker("anon-1", "", "").writeKey; got != tt.want {
+				t.Errorf("writeKey = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
