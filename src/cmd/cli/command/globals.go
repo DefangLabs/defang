@@ -2,11 +2,13 @@ package command
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/DefangLabs/defang/src/pkg"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/modes"
+	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/types"
@@ -163,4 +165,27 @@ func (global *GlobalConfig) ToMap() map[string]string {
 	}
 	m["DEFANG_VERBOSE"] = strconv.FormatBool(global.Verbose)
 	return m
+}
+
+// projectDirectory is the directory that holds the project's .defang directory,
+// as discovered by newStackManagerForLoader. Empty until the project is loaded.
+var projectDirectory string
+
+// recipesDefangDir returns the .defang directory that recipes are read from and
+// written to: the one stack discovery selected, which may be in a parent of the
+// working directory, or else the nearest one found from the working directory.
+func recipesDefangDir() string {
+	if projectDirectory != "" {
+		return filepath.Join(projectDirectory, stacks.Directory)
+	}
+	return recipes.FindDir(".")
+}
+
+// withLocalRecipes makes the client serve recipes from the built-in recipes and
+// the .defang/recipes folder instead of from the backend.
+func withLocalRecipes(fabric client.FabricClient) client.FabricClient {
+	if fabric == nil {
+		return nil
+	}
+	return client.NewLocalRecipes(fabric, recipesDefangDir)
 }
