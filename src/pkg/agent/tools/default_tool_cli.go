@@ -11,11 +11,24 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
 	"github.com/DefangLabs/defang/src/pkg/login"
 	"github.com/DefangLabs/defang/src/pkg/modes"
+	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
+
+// localRecipes wraps fabric so recipes are read from the .defang directory that
+// belongs to the project being deployed or estimated (the nearest one at or above
+// the project's working directory), not from the process working directory.
+func localRecipes(fabric client.FabricClient, project *compose.Project) client.FabricClient {
+	return client.NewLocalRecipes(fabric, func() string {
+		if project != nil && project.WorkingDir != "" {
+			return recipes.FindDir(project.WorkingDir)
+		}
+		return recipes.FindDir(".")
+	})
+}
 
 type StackConfig struct {
 	FabricAddr string
@@ -39,7 +52,9 @@ func (DefaultToolCLI) ConfigSet(ctx context.Context, projectName string, provide
 }
 
 func (DefaultToolCLI) RunEstimate(ctx context.Context, project *compose.Project, fabric *client.GrpcClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
-	return cli.RunEstimate(ctx, project, fabric, provider, providerId, region, mode)
+	// Preview carries the recipe resolved here, so serve it locally like the CLI does.
+	local := localRecipes(fabric, project)
+	return cli.RunEstimate(ctx, project, local, provider, providerId, region, mode)
 }
 
 func (DefaultToolCLI) ListConfig(ctx context.Context, provider client.Provider, projectName string) (*defangv1.Secrets, error) {
@@ -53,7 +68,9 @@ func (DefaultToolCLI) Connect(ctx context.Context, fabricAddr string) (*client.G
 }
 
 func (DefaultToolCLI) ComposeUp(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
-	return cli.ComposeUp(ctx, fabric, provider, stack, params)
+	// The agent connects on its own, so serve recipes locally here as the CLI does.
+	local := localRecipes(fabric, params.Project)
+	return cli.ComposeUp(ctx, local, provider, stack, params)
 }
 
 func (DefaultToolCLI) Tail(ctx context.Context, provider client.Provider, projectName string, options cli.TailOptions) error {

@@ -136,6 +136,7 @@ func newStackManagerForLoader(ctx context.Context, loader *compose.Loader) (sess
 			targetDirectory = td
 		}
 	}
+	projectDirectory = targetDirectory // recipes live in the same .defang directory
 	projectName, _, err := loader.LoadProjectName(ctx)
 	if err != nil {
 		term.Debugf("Could not determine project name: %v", err)

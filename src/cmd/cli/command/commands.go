@@ -430,7 +430,9 @@ var RootCmd = &cobra.Command{
 			// WhoAmI, so a mismatch here must not be treated as an error.
 			requestedTenant = types.TenantUnset
 		}
-		global.Client, err = cli.ConnectWithTenant(ctx, global.FabricAddr, requestedTenant)
+		var fabric client.FabricClient
+		fabric, err = cli.ConnectWithTenant(ctx, global.FabricAddr, requestedTenant)
+		global.Client = withLocalRecipes(fabric)
 		if err != nil {
 			switch connect.CodeOf(err) {
 			case connect.CodeUnauthenticated:
@@ -471,6 +473,7 @@ var RootCmd = &cobra.Command{
 			err = global.Client.CheckLoginAndToS(ctx)
 		} else {
 			global.Client, err = login.InteractiveRequireLoginAndToS(ctx, global.Client, global.FabricAddr)
+			global.Client = withLocalRecipes(global.Client)
 		}
 
 		return err
@@ -483,6 +486,7 @@ var RootCmd = &cobra.Command{
 		ctx := cmd.Context()
 		var err error
 		global.Client, err = login.InteractiveRequireLoginAndToS(ctx, global.Client, global.FabricAddr)
+		global.Client = withLocalRecipes(global.Client)
 		if err != nil {
 			return err
 		}

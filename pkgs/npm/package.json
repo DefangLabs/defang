@@ -9,20 +9,9 @@
     "defang": "bin/cli.js"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.0.0"
   },
-  "keywords": [
-    "defang",
-    "deploy",
-    "docker",
-    "compose",
-    "aws",
-    "gcp",
-    "azure",
-    "cloud",
-    "mcp",
-    "cli"
-  ],
+  "keywords": ["defang", "deploy", "docker", "compose", "aws", "gcp", "azure", "cloud", "mcp", "cli"],
   "homepage": "https://defang.io",
   "repository": {
     "type": "git",
@@ -38,7 +27,7 @@
   },
   "dependencies": {
     "adm-zip": "^0.6.0",
-    "tar": "^7.0.1"
+    "tar": "^8.0.2"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.5",
