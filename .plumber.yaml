@@ -1,0 +1,24 @@
+# Plumber configuration. Everything not listed here keeps Plumber's defaults.
+extends: plumber:default
+version: "2.0"
+
+github:
+  controls:
+    # Actions from outside GitHub's own and Plumber's default trusted owners
+    # that these workflows use on purpose.
+    githubActionMustComeFromAuthorizedSources:
+      includePlumberDefaults: true
+      trustedGithubActions:
+        # Coverage baseline download in go.yml.
+        - dawidd6/action-download-artifact
+        # Failure notifications in go.yml and nightly.yml.
+        - rtCamp/action-slack-notify
+        # Called by rtCamp/action-slack-notify itself.
+        - LoveToKnow/slackify-markdown-action
+    # Off until a tag ruleset protects the release tags. Delete the
+    # enabled line once it exists. The check then covers v* only, since
+    # the nightly job moves the nightly tag itself.
+    tagMustBeProtected:
+      enabled: false
+      namePatterns:
+        - "v*"
