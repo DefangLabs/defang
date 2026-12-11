@@ -1,0 +1,30 @@
+name: Plumber
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  plumber:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # Plumber reads the workflow states and one run log to work out what the job tokens can do
+      security-events: write # the findings go to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan the workflows
+        uses: getplumber/plumber@35d38449efa72a2192dc82fb9ff1fff9b169fd17 # v0.7.37
+        with:
+          # Fail under 85 points out of 100 rather than on any single finding
+          min-points: 85
+          # A pull request from a fork gets a read-only token, so it skips the code scanning upload
+          upload-sarif: ${{ github.event.pull_request.head.repo.fork != true }}
