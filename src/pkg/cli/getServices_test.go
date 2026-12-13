@@ -172,6 +172,7 @@ func TestGetServiceStatesAndEndpoints(t *testing.T) {
 					Service:  "service1",
 					Status:   "UNKNOWN",
 					Endpoint: "https://example.com",
+					Fqdn:     "example.com",
 				},
 			},
 		},
@@ -293,9 +294,7 @@ func TestGetServiceStatesAndEndpoints(t *testing.T) {
 				assert.Equal(t, tt.expectedServices[i].Service, svc.Service)
 				assert.Equal(t, tt.expectedServices[i].Status, svc.Status)
 				assert.Equal(t, tt.expectedServices[i].Endpoint, svc.Endpoint)
-				if tt.expectedServices[i].Fqdn != "" {
-					assert.Equal(t, tt.expectedServices[i].Fqdn, svc.Fqdn)
-				}
+				assert.Equal(t, tt.expectedServices[i].Fqdn, svc.Fqdn)
 				assert.Equal(t, tt.expectedServices[i].AcmeCertUsed, svc.AcmeCertUsed)
 			}
 		})
