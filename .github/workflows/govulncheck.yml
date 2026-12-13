@@ -1,0 +1,58 @@
+name: govulncheck
+
+# Reports known vulnerabilities in code the CLI actually calls (including the
+# Go standard library at the toolchain version in go.mod). Dependabot covers
+# "vulnerable module version present"; this covers "vulnerable function reachable".
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/govulncheck.yml"
+      - "src/**"
+  pull_request:
+    paths:
+      - ".github/workflows/govulncheck.yml"
+      - "src/**"
+  schedule:
+    # New advisories land while the code is unchanged, so also run daily.
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: govulncheck (${{ matrix.goos }})
+    runs-on: ubuntu-latest
+    concurrency:
+      group: govulncheck-${{ matrix.goos }}-${{ github.ref }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # Some advisories only affect one OS, and govulncheck analyses a
+        # single GOOS per run; these are the platforms the CLI ships for.
+        goos: [linux, windows, darwin]
+    env:
+      GOOS: ${{ matrix.goos }}
+    steps:
+      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          go-version-file: src/go.mod
+          go-package: ./...
+          work-dir: src
+          repo-checkout: true
+
+      - name: Slack Notification
+        if: failure() && github.event_name == 'schedule'
+        uses: rtCamp/action-slack-notify@06cc13f74fa8d4d2296c09455d91e9453e4025f4 # v2
+        env:
+          MSG_MINIMAL: actions url
+          SLACK_COLOR: failure
+          SLACK_FOOTER: ""
+          SLACK_MESSAGE: ""
+          SLACK_TITLE: Defang CLI govulncheck (${{ matrix.goos }}) found vulnerabilities
+          SLACK_WEBHOOK: ${{ secrets.SLACK_NOTIFIER_WEBHOOK_URL }}
