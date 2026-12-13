@@ -1,10 +1,10 @@
 {
   buildGo126Module,
-  go_1_26_10,
+  go_1_26_12,
   installShellFiles,
   lib,
 }:
-(buildGo126Module.override { go = go_1_26_10; }) {
+(buildGo126Module.override { go = go_1_26_12; }) {
   pname = "defang-cli";
   version = "git";
   src = lib.cleanSource ../../src;
