@@ -182,11 +182,12 @@ func recipesDefangDir() string {
 	return recipes.FindDir(".")
 }
 
-// withLocalRecipes makes the client serve recipes from the built-in recipes and
-// the .defang/recipes folder instead of from the backend.
-func withLocalRecipes(fabric client.FabricClient) client.FabricClient {
+// withLocalBackend serves the parts of the backend that no longer need one:
+// recipes come from the built-in recipes and the .defang/recipes folder, and no
+// *.defang.app subdomain is delegated (see client.LocalDomains).
+func withLocalBackend(fabric client.FabricClient) client.FabricClient {
 	if fabric == nil {
 		return nil
 	}
-	return client.NewLocalRecipes(fabric, recipesDefangDir)
+	return client.NewLocalDomains(client.NewLocalRecipes(fabric, recipesDefangDir))
 }

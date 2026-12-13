@@ -189,6 +189,9 @@ func (b *ByocBaseClient) update(ctx context.Context, projectName, delegateDomain
 			hasIngress = hasIngress || port.Mode == compose.Mode_INGRESS
 			hasHost = hasHost || port.Mode == compose.Mode_HOST
 			endpoint := b.GetEndpoint(service.Name, projectName, delegateDomain, &port)
+			if endpoint == "" {
+				continue // no delegate domain; the CD reports the real endpoint after the deploy
+			}
 			if _, exists := serviceEndpoints[endpoint]; !exists {
 				serviceEndpoints[endpoint] = struct{}{}
 				si.Endpoints = append(si.Endpoints, endpoint)
@@ -196,7 +199,9 @@ func (b *ByocBaseClient) update(ctx context.Context, projectName, delegateDomain
 		}
 	} else {
 		si.PublicFqdn = b.GetPublicFqdn(projectName, delegateDomain, service.Name)
-		si.Endpoints = append(si.Endpoints, si.PublicFqdn)
+		if si.PublicFqdn != "" {
+			si.Endpoints = append(si.Endpoints, si.PublicFqdn)
+		}
 	}
 	if hasIngress {
 		// si.LbIps = b.PrivateLbIps // only set LB IPs if there are ingress ports // FIXME: double check this is not being used at all
@@ -238,6 +243,9 @@ func (b *ByocBaseClient) GetEndpoint(serviceName string, projectName, delegateDo
 	if projectName == "" {
 		return ":443" // placeholder for the public ALB/distribution
 	}
+	if delegateDomain == "" {
+		return "" // no delegated subdomain: the provider assigns the hostname
+	}
 	return fmt.Sprintf("%s--%d.%s", getServiceLabel(serviceName), port.Target, delegateDomain) // delegateDomain already contains project/stack
 }
 
@@ -248,7 +256,7 @@ func (*ByocBaseClient) UpdateShardDomain(ctx context.Context) error {
 
 // This function was copied from Fabric controller and slightly modified to work with BYOC
 func (b *ByocBaseClient) GetPublicFqdn(projectName, delegateDomain, serviceName string) string {
-	if projectName == "" {
+	if projectName == "" || delegateDomain == "" {
 		return ""
 	}
 	return fmt.Sprintf("%s.%s", getServiceLabel(serviceName), delegateDomain) // delegateDomain already contains project/stack
