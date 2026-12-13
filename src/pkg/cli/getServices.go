@@ -155,6 +155,21 @@ func RunHealthcheck(ctx context.Context, name, endpoint, path string) (string, e
 	}
 }
 
+// providerHostname returns the hostname the cloud provider assigned to a public
+// service (CloudFront, Cloud Run, Container Apps, ...), as reported by the CD in
+// the service's endpoints. It is used when no delegated subdomain gave the
+// service a PublicFqdn. Private "host:port" endpoints are skipped.
+func providerHostname(serviceInfo *defangv1.ServiceInfo) string {
+	for _, endpoint := range serviceInfo.Endpoints {
+		endpoint = strings.TrimPrefix(strings.TrimPrefix(endpoint, "https://"), "http://")
+		endpoint = strings.TrimSuffix(endpoint, "/")
+		if strings.Contains(endpoint, ".") && !strings.ContainsAny(endpoint, ":/") {
+			return endpoint
+		}
+	}
+	return ""
+}
+
 func NewServiceFromServiceInfo(serviceInfos []*defangv1.ServiceInfo) ([]ServiceLineItem, error) {
 	var serviceTableItems []ServiceLineItem
 
@@ -162,6 +177,9 @@ func NewServiceFromServiceInfo(serviceInfos []*defangv1.ServiceInfo) ([]ServiceL
 
 	for _, serviceInfo := range serviceInfos {
 		fqdn := serviceInfo.PublicFqdn
+		if fqdn == "" {
+			fqdn = providerHostname(serviceInfo)
+		}
 		if fqdn == "" {
 			fqdn = serviceInfo.PrivateFqdn
 		}
@@ -171,6 +189,8 @@ func NewServiceFromServiceInfo(serviceInfos []*defangv1.ServiceInfo) ([]ServiceL
 			domainname = "https://" + serviceInfo.Domainname
 		} else if serviceInfo.PublicFqdn != "" {
 			domainname = "https://" + serviceInfo.PublicFqdn
+		} else if host := providerHostname(serviceInfo); host != "" {
+			domainname = "https://" + host
 		} else if serviceInfo.PrivateFqdn != "" {
 			domainname = serviceInfo.PrivateFqdn
 		}

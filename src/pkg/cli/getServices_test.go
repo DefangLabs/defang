@@ -176,6 +176,32 @@ func TestGetServiceStatesAndEndpoints(t *testing.T) {
 			},
 		},
 		{
+			name: "provider hostname reported by the CD, no delegated subdomain",
+			serviceinfos: []*defangv1.ServiceInfo{
+				{
+					Service:   &defangv1.Service{Name: "web"},
+					Status:    "UNKNOWN",
+					Endpoints: []string{"d111111abcdef8.cloudfront.net"},
+				},
+				{
+					Service:   &defangv1.Service{Name: "api"},
+					Status:    "UNKNOWN",
+					Endpoints: []string{"https://api-abc.a.run.app/"},
+				},
+				{
+					Service:     &defangv1.Service{Name: "db"},
+					Status:      "UNKNOWN",
+					PrivateFqdn: "db.proj.internal",
+					Endpoints:   []string{"db.proj.internal:5432"},
+				},
+			},
+			expectedServices: []ServiceLineItem{
+				{Service: "web", Status: "UNKNOWN", Endpoint: "https://d111111abcdef8.cloudfront.net"},
+				{Service: "api", Status: "UNKNOWN", Endpoint: "https://api-abc.a.run.app"},
+				{Service: "db", Status: "UNKNOWN", Endpoint: "db.proj.internal"},
+			},
+		},
+		{
 			name: "Service with Domainname",
 			serviceinfos: []*defangv1.ServiceInfo{
 				{
