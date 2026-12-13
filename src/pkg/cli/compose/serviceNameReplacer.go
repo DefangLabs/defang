@@ -58,7 +58,7 @@ func NewServiceNameReplacer(ctx context.Context, dnsResolver client.DNSResolver,
 	}
 }
 
-func (s *ServiceNameReplacer) replaceServiceNameWithDNS(value string) string {
+func (s *ServiceNameReplacer) replaceServiceNameWithDNS(value string, fixupTarget FixupTarget) string {
 	// First check for private services
 	if s.privateServiceNames != nil {
 		match := s.privateServiceNames.FindStringSubmatchIndex(value)
@@ -79,10 +79,14 @@ func (s *ServiceNameReplacer) replaceServiceNameWithDNS(value string) string {
 			serviceEnd := match[3]
 			serviceName := value[serviceStart:serviceEnd]
 			if s.skipPublicReplacement {
-				if s.publicDNSUnsupported {
-					term.Warnf("service %q: reference to public DNS cannot be replaced in %q: the cloud provider assigns the public hostname when the service is deployed", serviceName, value)
-				} else {
-					term.Warnf("service %q: reference to public DNS cannot be replaced in %q because no stack is loaded; select one with --stack and try again", serviceName, value)
+				// The warning names the referenced service only: the value can hold credentials.
+				switch {
+				case s.publicDNSUnsupported && fixupTarget == BuildArgs:
+					term.Warnf("service %q: a build argument references this public service, whose hostname the cloud provider only assigns when it is deployed; the build argument is left unchanged and will not resolve to it", serviceName)
+				case s.publicDNSUnsupported:
+					term.Warnf("service %q: a %s references this public service, whose hostname the cloud provider assigns when it is deployed; the value is left unchanged", serviceName, fixupTarget)
+				default:
+					term.Warnf("service %q: reference to this public service cannot be replaced because no stack is loaded; select one with --stack and try again", serviceName)
 				}
 			} else {
 				return value[:serviceStart] + s.dnsResolver.ServicePublicDNS(NormalizeServiceName(serviceName), s.projectName) + value[serviceEnd:]
@@ -94,7 +98,7 @@ func (s *ServiceNameReplacer) replaceServiceNameWithDNS(value string) string {
 }
 
 func (s *ServiceNameReplacer) ReplaceServiceNameWithDNS(serviceName string, key, value string, fixupTarget FixupTarget) string {
-	val := s.replaceServiceNameWithDNS(value)
+	val := s.replaceServiceNameWithDNS(value, fixupTarget)
 
 	if val != value {
 		term.Debugf("service %q: service name was adjusted: %s %q assigned value %q", serviceName, fixupTarget, key, val)
