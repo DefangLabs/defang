@@ -32,7 +32,7 @@ jobs:
         run: |
           tag="$RELEASE_TAG"
           for i in $(seq 1 40); do
-            if gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[] | select(.state == "uploaded") | .name' 2>/dev/null | grep -q "_linux_amd64\.tar\.gz$"; then
+            if grep -q "_linux_amd64\.tar\.gz$" < <(gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[] | select(.state == "uploaded") | .name' 2>/dev/null); then
               echo "Release assets for $tag are available."
               exit 0
             fi

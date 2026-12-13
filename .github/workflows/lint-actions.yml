@@ -18,12 +18,12 @@ jobs:
           persist-credentials: false
 
       - name: Run actionlint
-        run: |
-          echo "::add-matcher::.github/actionlint-matcher.json"
-          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz" -o actionlint.tar.gz
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c
-          tar xzf actionlint.tar.gz actionlint
-          ./actionlint -color
+        # A pinned action rather than a curl'd binary, so Dependabot keeps actionlint current.
+        uses: reviewdog/action-actionlint@63472f129a96809089d4399247e62e489ab2d3ec # v1.85.1
+        with:
+          reporter: github-pr-annotations
+          filter_mode: nofilter
+          fail_level: any
 
       - name: Check for non-SHA-pinned actions
         run: |
