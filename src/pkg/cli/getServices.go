@@ -163,6 +163,9 @@ func providerHostname(serviceInfo *defangv1.ServiceInfo) string {
 	for _, endpoint := range serviceInfo.Endpoints {
 		endpoint = strings.TrimPrefix(strings.TrimPrefix(endpoint, "https://"), "http://")
 		endpoint = strings.TrimSuffix(endpoint, "/")
+		if endpoint == serviceInfo.PrivateFqdn {
+			continue // a private host keeps the private fallback
+		}
 		if strings.Contains(endpoint, ".") && !strings.ContainsAny(endpoint, ":/") {
 			return endpoint
 		}
