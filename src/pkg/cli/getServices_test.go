@@ -196,9 +196,23 @@ func TestGetServiceStatesAndEndpoints(t *testing.T) {
 				},
 			},
 			expectedServices: []ServiceLineItem{
-				{Service: "web", Status: "UNKNOWN", Endpoint: "https://d111111abcdef8.cloudfront.net"},
-				{Service: "api", Status: "UNKNOWN", Endpoint: "https://api-abc.a.run.app"},
-				{Service: "db", Status: "UNKNOWN", Endpoint: "db.proj.internal"},
+				{Service: "web", Status: "UNKNOWN", Endpoint: "https://d111111abcdef8.cloudfront.net", Fqdn: "d111111abcdef8.cloudfront.net"},
+				{Service: "api", Status: "UNKNOWN", Endpoint: "https://api-abc.a.run.app", Fqdn: "api-abc.a.run.app"},
+				{Service: "db", Status: "UNKNOWN", Endpoint: "db.proj.internal", Fqdn: "db.proj.internal"},
+			},
+		},
+		{
+			name: "private host that is also an endpoint is not shown as a public URL",
+			serviceinfos: []*defangv1.ServiceInfo{
+				{
+					Service:     &defangv1.Service{Name: "worker"},
+					Status:      "UNKNOWN",
+					PrivateFqdn: "worker.internal.example",
+					Endpoints:   []string{"worker.internal.example"},
+				},
+			},
+			expectedServices: []ServiceLineItem{
+				{Service: "worker", Status: "UNKNOWN", Endpoint: "worker.internal.example", Fqdn: "worker.internal.example"},
 			},
 		},
 		{
@@ -279,6 +293,9 @@ func TestGetServiceStatesAndEndpoints(t *testing.T) {
 				assert.Equal(t, tt.expectedServices[i].Service, svc.Service)
 				assert.Equal(t, tt.expectedServices[i].Status, svc.Status)
 				assert.Equal(t, tt.expectedServices[i].Endpoint, svc.Endpoint)
+				if tt.expectedServices[i].Fqdn != "" {
+					assert.Equal(t, tt.expectedServices[i].Fqdn, svc.Fqdn)
+				}
 				assert.Equal(t, tt.expectedServices[i].AcmeCertUsed, svc.AcmeCertUsed)
 			}
 		})

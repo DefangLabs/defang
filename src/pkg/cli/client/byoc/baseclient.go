@@ -250,8 +250,10 @@ func (b *ByocBaseClient) GetEndpoint(serviceName string, projectName, delegateDo
 }
 
 func (*ByocBaseClient) UpdateShardDomain(ctx context.Context) error {
-	// BYOC providers manage their own domains and don't use shard domains
-	return nil
+	// BYOC providers manage their own domains and don't use shard domains. No
+	// subdomain is delegated either, so the public hostname of a service is only
+	// known after the deploy: references to it cannot be resolved up front.
+	return fmt.Errorf("UpdateShardDomain: %w", errors.ErrUnsupported)
 }
 
 // This function was copied from Fabric controller and slightly modified to work with BYOC
