@@ -84,7 +84,7 @@ func (s *ServiceNameReplacer) replaceServiceNameWithDNS(value string, fixupTarge
 				case s.publicDNSUnsupported && fixupTarget == BuildArgs:
 					term.Warnf("service %q: a build argument references this public service, whose hostname the cloud provider only assigns when it is deployed; the build argument is left unchanged and will not resolve to it", serviceName)
 				case s.publicDNSUnsupported:
-					term.Warnf("service %q: a %s references this public service, whose hostname the cloud provider assigns when it is deployed; the value is left unchanged", serviceName, fixupTarget)
+					term.Warnf("service %q: the %s references this public service, whose hostname the cloud provider assigns when it is deployed; the value is left unchanged", serviceName, fixupTarget)
 				default:
 					term.Warnf("service %q: reference to this public service cannot be replaced because no stack is loaded; select one with --stack and try again", serviceName)
 				}
