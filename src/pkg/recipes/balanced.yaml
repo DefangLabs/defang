@@ -17,6 +17,7 @@ config:
           "azure-native:containerregistry:Task": { pattern: "${name}-${hex(7)}" }
           "azure-native:app:ManagedEnvironment": { pattern: "Defang-${project}-${stack}-${hex(7)}" }
           "azure-native:operationalinsights:Workspace": { pattern: "Defang-${project}-${stack}-${hex(7)}" } # 4-63 chars; avoid repeating the project.
+          "azure-native:app:Job": { pattern: "${name}-${hex(7)}" } # 2-32 chars, lowercase alphanumeric and hyphens only.
       scaleway:
         resources:
           "scaleway:registry/namespace:Namespace": { pattern: "defang-${name}-${hex(7)}" }
