@@ -363,7 +363,10 @@ func retryOnForbiddenByRbac(ctx context.Context, op func(context.Context) error)
 	}
 }
 
-// DeleteSecret removes a secret from the vault.
+// ErrSecretNotFound is returned by DeleteSecret when the secret does not exist.
+var ErrSecretNotFound = errors.New("secret not found")
+
+// DeleteSecret removes a secret from the vault. It returns ErrSecretNotFound if it does not exist.
 func (kv *KeyVault) DeleteSecret(ctx context.Context, name string) error {
 	client, err := kv.newSecretsClient()
 	if err != nil {
@@ -374,7 +377,7 @@ func (kv *KeyVault) DeleteSecret(ctx context.Context, name string) error {
 		if err != nil {
 			var respErr *azcore.ResponseError
 			if errors.As(err, &respErr) && respErr.StatusCode == 404 {
-				return nil
+				return ErrSecretNotFound
 			}
 		}
 		return err

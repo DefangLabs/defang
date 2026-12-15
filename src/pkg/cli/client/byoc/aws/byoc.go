@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -982,6 +983,18 @@ func (b *ByocAws) DeleteConfig(ctx context.Context, secrets *defangv1.Secrets) e
 	}
 	term.Debug("Deleting parameters", ids)
 	if err := b.driver.DeleteSecrets(ctx, ids...); err != nil {
+		if cerr := new(aws.ErrParameterNotFound); errors.As(err, &cerr) && cerr.Message != nil {
+			// All existing parameters were deleted; report the missing ones by their config name
+			var missing []string
+			for _, id := range strings.Split(*cerr.Message, ", ") {
+				if i := slices.Index(ids, id); i >= 0 {
+					missing = append(missing, secrets.Names[i])
+				}
+			}
+			if len(missing) > 0 {
+				return byoc.ErrConfigNotFound(missing)
+			}
+		}
 		return AnnotateAwsError(err)
 	}
 	return nil

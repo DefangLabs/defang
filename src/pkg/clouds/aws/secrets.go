@@ -58,7 +58,7 @@ func (a *Aws) DeleteSecrets(ctx context.Context, names ...string) error {
 		o.InvalidParameters = append(o.InvalidParameters, out.InvalidParameters...)
 		o.DeletedParameters = append(o.DeletedParameters, out.DeletedParameters...)
 	}
-	if len(o.InvalidParameters) > 0 && len(o.DeletedParameters) == 0 {
+	if len(o.InvalidParameters) > 0 {
 		return &types.ParameterNotFound{Message: ptr.String(strings.Join(o.InvalidParameters, ", "))}
 	}
 	return nil
