@@ -19,14 +19,14 @@ import (
 // MockDestroyCLI implements CLIInterface for testing
 type MockDestroyCLI struct {
 	CLIInterface
-	ConnectError                     error
-	ComposeDownError                 error
-	LoadProjectNameWithFallbackError error
-	CanIUseProviderError             error
-	InteractiveLoginMCPError         error
-	ComposeDownResult                string
-	ProjectName                      string
-	CallLog                          []string
+	ConnectError             error
+	ComposeDownError         error
+	LoadProjectNameError     error
+	CanIUseProviderError     error
+	InteractiveLoginMCPError error
+	ComposeDownResult        string
+	ProjectName              string
+	CallLog                  []string
 }
 
 func (m *MockDestroyCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
@@ -50,10 +50,10 @@ func (m *MockDestroyCLI) ComposeDown(ctx context.Context, projectName string, gr
 	return m.ComposeDownResult, nil
 }
 
-func (m *MockDestroyCLI) LoadProjectNameWithFallback(ctx context.Context, loader client.Loader, provider client.Provider) (string, error) {
-	m.CallLog = append(m.CallLog, "LoadProjectNameWithFallback")
-	if m.LoadProjectNameWithFallbackError != nil {
-		return "", m.LoadProjectNameWithFallbackError
+func (m *MockDestroyCLI) LoadProjectName(ctx context.Context, loader client.Loader) (string, error) {
+	m.CallLog = append(m.CallLog, "LoadProjectName")
+	if m.LoadProjectNameError != nil {
+		return "", m.LoadProjectNameError
 	}
 	return m.ProjectName, nil
 }
@@ -116,7 +116,7 @@ func TestHandleDestroyTool(t *testing.T) {
 			name:       "load_project_name_error",
 			providerID: client.ProviderAWS,
 			setupMock: func(m *MockDestroyCLI) {
-				m.LoadProjectNameWithFallbackError = errors.New("failed to load project name")
+				m.LoadProjectNameError = errors.New("failed to load project name")
 			},
 			expectedError: "failed to load project name: failed to load project name",
 		},
@@ -207,7 +207,7 @@ func TestHandleDestroyTool(t *testing.T) {
 				expectedCalls := []string{
 					"Connect(test-cluster)",
 					"NewProvider(aws)",
-					"LoadProjectNameWithFallback",
+					"LoadProjectName",
 					"CanIUseProvider(test-project)",
 					"ComposeDown(test-project)",
 				}

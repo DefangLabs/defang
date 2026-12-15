@@ -108,8 +108,6 @@ type Provider interface {
 	Preview(context.Context, *DeployRequest) (*DeployResponse, error)
 	PutConfig(context.Context, *defangv1.PutConfigRequest) error
 	QueryLogs(context.Context, *defangv1.TailRequest) (iter.Seq2[*defangv1.TailResponse, error], error)
-	// Deprecated: should use stacks instead of ProjectName fallback.
-	RemoteProjectName(context.Context) (string, error)
 	SetCanIUseConfig(*defangv1.CanIUseResponse)
 	SetUpCD(context.Context, bool) error
 	Subscribe(context.Context, *defangv1.SubscribeRequest) (iter.Seq2[*defangv1.SubscribeResponse, error], error)

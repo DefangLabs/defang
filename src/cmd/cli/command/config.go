@@ -72,7 +72,7 @@ var configSetCmd = &cobra.Command{
 			return err
 		}
 
-		projectName, err := client.LoadProjectNameWithFallback(cmd.Context(), session.Loader, session.Provider)
+		projectName, _, err := session.Loader.LoadProjectName(cmd.Context())
 		if err != nil {
 			return err
 		}
@@ -202,7 +202,7 @@ var configDeleteCmd = &cobra.Command{
 			return err
 		}
 
-		projectName, err := client.LoadProjectNameWithFallback(cmd.Context(), session.Loader, session.Provider)
+		projectName, _, err := session.Loader.LoadProjectName(cmd.Context())
 		if err != nil {
 			return err
 		}
@@ -234,7 +234,7 @@ var configListCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		projectName, err := client.LoadProjectNameWithFallback(ctx, session.Loader, session.Provider)
+		projectName, _, err := session.Loader.LoadProjectName(ctx)
 		if err != nil {
 			return err
 		}

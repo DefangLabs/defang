@@ -30,8 +30,8 @@ func (m *mockLogsCLI) NewProvider(context.Context, client.ProviderID, client.Fab
 	return client.MockProvider{}
 }
 
-func (m *mockLogsCLI) LoadProjectNameWithFallback(context.Context, client.Loader, client.Provider) (string, error) {
-	m.callLog = append(m.callLog, "LoadProjectNameWithFallback")
+func (m *mockLogsCLI) LoadProjectName(context.Context, client.Loader) (string, error) {
+	m.callLog = append(m.callLog, "LoadProjectName")
 	return "test-project", nil
 }
 
@@ -65,7 +65,7 @@ func TestHandleLogsTool(t *testing.T) {
 	assert.Equal(t, []string{
 		"Connect",
 		"NewProvider",
-		"LoadProjectNameWithFallback",
+		"LoadProjectName",
 		"CanIUseProvider",
 		"Tail",
 	}, mockCLI.callLog)
