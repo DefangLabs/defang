@@ -24,8 +24,8 @@ func HandleDestroyTool(ctx context.Context, params DestroyParams, cli CLIInterfa
 	if err != nil {
 		return setupErrorResult(err)
 	}
-	term.Debug("Function invoked: cli.LoadProjectNameWithFallback")
-	projectName, err := cli.LoadProjectNameWithFallback(ctx, loader, provider)
+	term.Debug("Function invoked: cli.LoadProjectName")
+	projectName, err := cli.LoadProjectName(ctx, loader)
 	if err != nil {
 		return "", fmt.Errorf("failed to load project name: %w", err)
 	}

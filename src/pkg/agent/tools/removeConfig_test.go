@@ -40,8 +40,8 @@ func (m *MockRemoveConfigCLI) NewProvider(ctx context.Context, providerId client
 	return client.MockProvider{}
 }
 
-func (m *MockRemoveConfigCLI) LoadProjectNameWithFallback(ctx context.Context, loader client.Loader, provider client.Provider) (string, error) {
-	m.CallLog = append(m.CallLog, "LoadProjectNameWithFallback")
+func (m *MockRemoveConfigCLI) LoadProjectName(ctx context.Context, loader client.Loader) (string, error) {
+	m.CallLog = append(m.CallLog, "LoadProjectName")
 	if m.LoadProjectNameError != nil {
 		return "", m.LoadProjectNameError
 	}
@@ -205,7 +205,7 @@ func TestHandleRemoveConfigTool(t *testing.T) {
 				expectedCalls := []string{
 					"Connect(test-cluster)",
 					"NewProvider(aws)",
-					"LoadProjectNameWithFallback",
+					"LoadProjectName",
 					"ConfigDelete(test-project, DATABASE_URL)",
 				}
 				assert.Equal(t, expectedCalls, mockCLI.CallLog)

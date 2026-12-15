@@ -1084,13 +1084,6 @@ func (b *ByocAzure) QueryLogs(ctx context.Context, req *defangv1.TailRequest) (i
 	}, nil
 }
 
-// RemoteProjectName implements client.Provider.
-// Subtle: this method shadows the method (*ByocBaseClient).RemoteProjectName of ByocAzure.ByocBaseClient.
-func (b *ByocAzure) RemoteProjectName(context.Context) (string, error) {
-	defer term.Timing()()
-	return "", fmt.Errorf("RemoteProjectName: %w", errors.ErrUnsupported)
-}
-
 // ServiceDNS implements client.Provider.
 // Subtle: this method shadows the method (*ByocBaseClient).ServiceDNS of ByocAzure.ByocBaseClient.
 func (b *ByocAzure) ServiceDNS(host string) string {

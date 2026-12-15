@@ -23,8 +23,8 @@ func HandleServicesTool(ctx context.Context, params ServicesParams, cli CLIInter
 	if err != nil {
 		return setupErrorResult(err)
 	}
-	term.Debug("Function invoked: cli.LoadProjectNameWithFallback")
-	projectName, err := cli.LoadProjectNameWithFallback(ctx, loader, provider)
+	term.Debug("Function invoked: cli.LoadProjectName")
+	projectName, err := cli.LoadProjectName(ctx, loader)
 	term.Debugf("Project name loaded: %s", projectName)
 	if err != nil {
 		if strings.Contains(err.Error(), "no projects found") {

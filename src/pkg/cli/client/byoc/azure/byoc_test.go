@@ -149,9 +149,6 @@ func TestUnsupportedOps(t *testing.T) {
 	if _, err := b.Delete(t.Context(), nil); err == nil {
 		t.Error("Delete should return unsupported")
 	}
-	if _, err := b.RemoteProjectName(t.Context()); err == nil {
-		t.Error("RemoteProjectName should return unsupported")
-	}
 	if err := b.TearDownCD(t.Context()); err == nil {
 		t.Error("TearDownCD should return unsupported")
 	}

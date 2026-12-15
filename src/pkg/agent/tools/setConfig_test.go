@@ -68,7 +68,7 @@ func (p *MockProvider) Authenticate(context.Context, bool) error {
 	return nil
 }
 
-func (m *MockSetConfigCLI) LoadProjectNameWithFallback(ctx context.Context, loader client.Loader, provider client.Provider) (string, error) {
+func (m *MockSetConfigCLI) LoadProjectName(ctx context.Context, loader client.Loader) (string, error) {
 	m.LoadProjectNameCalled = true
 	if m.LoadProjectNameError != nil {
 		return "", m.LoadProjectNameError
