@@ -8,7 +8,7 @@
   pname = "defang-cli";
   version = "git";
   src = lib.cleanSource ../../src;
-  vendorHash = "sha256-eBzIRw/ycS8ssgrrTEmlMrEnl5isy8+b8/WR8QxzADg=";
+  vendorHash = "sha256-L3ph4pjOXTkolxfNTie+44z77pa2PwqMnbnyAba+8og=";
 
   subPackages = [ "cmd/cli" ];
 
