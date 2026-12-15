@@ -28,12 +28,20 @@ var mcpServerCmd = &cobra.Command{
 	Short:   "Start defang MCP server",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		// stdout carries the JSON-RPC stream: nothing else may be written to it.
+		// Route all diagnostics to stderr until (and unless) they go to the log file.
+		term.DefaultTerm = term.NewTerm(os.Stdin, os.Stderr, os.Stderr)
+
 		ideClient, _ := cmd.Flags().GetString("client")
 
-		mcpClient, err := mcp.ParseMCPClient(ideClient)
-		if err != nil {
-			term.Warnf("Unable to parse MCP client: %v", err)
-			mcpClient = mcp.MCPClientUnspecified
+		mcpClient := mcp.MCPClientUnspecified
+		if ideClient != "" { // no --client (e.g. MCP registry launch) is not worth a warning
+			var err error
+			mcpClient, err = mcp.ParseMCPClient(ideClient)
+			if err != nil {
+				term.Warnf("Unable to parse MCP client: %v", err)
+				mcpClient = mcp.MCPClientUnspecified
+			}
 		}
 
 		term.Debug("Creating log file")

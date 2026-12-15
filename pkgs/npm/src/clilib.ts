@@ -293,7 +293,8 @@ export async function install(
   os: { platform: string; arch: string }
 ) {
   try {
-    console.log(`Getting latest defang cli`);
+    // stderr: stdout must stay clean for `defang mcp serve` (JSON-RPC over stdio)
+    console.error(`Getting latest defang cli`);
 
     // download the latest version of defang cli
     const filename = getAppArchiveFilename(version, os.platform, os.arch);

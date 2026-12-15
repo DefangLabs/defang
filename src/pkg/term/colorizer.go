@@ -250,6 +250,13 @@ func (t *Term) Warn(v ...any) (int, error) {
 	return output(t.outOrErr(), WarnColor, msg)
 }
 
+// WarnToStderr records a warning like Warn, but always writes it to stderr.
+func (t *Term) WarnToStderr(v ...any) (int, error) {
+	msg := ensurePrefix(warnPrefix, fmt.Sprintln(v...))
+	t.warnings = append(t.warnings, msg)
+	return output(t.err, WarnColor, msg)
+}
+
 func (t *Term) Warnf(format string, v ...any) (int, error) {
 	msg := ensureNewline(ensurePrefix(warnPrefix, fmt.Sprintf(format, v...)))
 	t.warnings = append(t.warnings, msg)
@@ -341,6 +348,11 @@ func Warn(v ...any) (int, error) {
 
 func Warnf(format string, v ...any) (int, error) {
 	return DefaultTerm.Warnf(format, v...)
+}
+
+// WarnToStderr is like Warn but never writes to stdout (e.g. before `mcp serve` owns it).
+func WarnToStderr(v ...any) (int, error) {
+	return DefaultTerm.WarnToStderr(v...)
 }
 
 func Error(v ...any) (int, error) {
