@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"testing"
+
+	"connectrpc.com/connect"
 )
 
 func TestGetPulumiBackend(t *testing.T) {
@@ -137,5 +139,15 @@ func TestDebugPulumiGolang(t *testing.T) {
 	err := DebugPulumiGolang(t.Context(), envs, "up", "CqIBCgwKA2FwcDIFCLgXGAESNGFwcC0tMzAwMC5iZXRhLm5vZGVqcy1odHRwLmpvcmRhbnN0ZXBoZW5zLmRlZmFuZy5hcHAaC25vZGVqcy1odHRwIgxpcXpjNWxkYnloc2cqDEJVSUxEX1FVRVVFREouYXBwLmJldGEubm9kZWpzLWh0dHAuam9yZGFuc3RlcGhlbnMuZGVmYW5nLmFwcHgBkAEBIugEbmFtZTogbm9kZWpzLWh0dHAKc2VydmljZXM6CiAgYXBwOgogICAgYnVpbGQ6CiAgICAgIGNvbnRleHQ6IGdzOi8vZGVmYW5nLWNkLXRrMGFrMnBqNWp3aS91cGxvYWRzL3NoYTI1Ni03R2Z4eG51dmEwWkclMkJrYkxKVGI0SFVmZndFNGkwTDByT0JwT29Zdm03RVklM0QudGFyLmd6CiAgICAgIGRvY2tlcmZpbGU6IERvY2tlcmZpbGUKICAgIGRlcGxveToKICAgICAgcmVzb3VyY2VzOgogICAgICAgIHJlc2VydmF0aW9uczoKICAgICAgICAgIG1lbW9yeTogIjI2ODQzNTQ1NiIKICAgIGhlYWx0aGNoZWNrOgogICAgICB0ZXN0OgogICAgICAgIC0gQ01ECiAgICAgICAgLSBjdXJsCiAgICAgICAgLSAtZgogICAgICAgIC0gaHR0cDovL2xvY2FsaG9zdDozMDAwLwogICAgbmV0d29ya3M6CiAgICAgIGRlZmF1bHQ6IG51bGwKICAgIHBvcnRzOgogICAgICAtIG1vZGU6IGluZ3Jlc3MKICAgICAgICB0YXJnZXQ6IDMwMDAKICAgICAgICBwdWJsaXNoZWQ6ICIzMDAwIgogICAgICAgIHByb3RvY29sOiB0Y3AKICAgICAgICBhcHBfcHJvdG9jb2w6IGh0dHAKICAgIHJlc3RhcnQ6IHVubGVzcy1zdG9wcGVkCm5ldHdvcmtzOgogIGRlZmF1bHQ6CiAgICBuYW1lOiBub2RlanMtaHR0cF9kZWZhdWx0CiqDAWluZGV4LmRvY2tlci5pby9kZWZhbmdpby9jZDpwdWJsaWMtZ2NwLXYwLjYuMC04ODQtZzRlYzEwNDc3QHNoYTI1Njo1YWRhYzFmZWI1NzJmZDkzMzQwY2VkNWFlZGQ4NTE2ZDdkNTRiZDQwOWJiYWExNTRiYzY4YTQxMGJhZDg3OTM1")
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestErrConfigNotFound(t *testing.T) {
+	err := ErrConfigNotFound([]string{"A", "B"})
+	if got := connect.CodeOf(err); got != connect.CodeNotFound {
+		t.Errorf("code = %v, want %v", got, connect.CodeNotFound)
+	}
+	if want := "not_found: config not found: A, B"; err.Error() != want {
+		t.Errorf("error = %q, want %q", err.Error(), want)
 	}
 }
