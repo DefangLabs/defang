@@ -46,3 +46,5 @@ func (p fabricTestProvider) AccountInfo(ctx context.Context) (*client.AccountInf
 		Region:    "us-west-2",
 	}, nil
 }
+
+func (fabricTestProvider) Authenticate(context.Context, bool) error { return nil }
