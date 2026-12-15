@@ -672,6 +672,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: go-release
     environment: release
+    permissions:
+      contents: read
     steps:
       - name: Trigger CLI Autodoc
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4
@@ -691,6 +693,8 @@ jobs:
 
       - name: Checkout tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Build npm package
         uses: ./.github/actions/npm-build
