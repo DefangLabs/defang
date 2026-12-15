@@ -126,7 +126,7 @@ func NewGlobalConfig() *GlobalConfig {
 	} else if fromEnv, ok := os.LookupEnv("DEFANG_ORG"); ok {
 		tenant = types.TenantNameOrID(fromEnv)
 		// stderr: this runs at package init, and `mcp serve` needs a clean stdout
-		term.NewTerm(os.Stdin, os.Stderr, os.Stderr).Warn("DEFANG_ORG is deprecated; use DEFANG_WORKSPACE instead")
+		term.WarnToStderr("DEFANG_ORG is deprecated; use DEFANG_WORKSPACE instead")
 	}
 
 	return &GlobalConfig{
