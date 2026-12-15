@@ -217,7 +217,7 @@ func (b *ByocAzure) Delete(context.Context, *defangv1.DeleteRequest) (*defangv1.
 }
 
 // DeleteConfig implements client.Provider. Read-only for discovery: if the
-// Key Vault doesn't exist yet, there's nothing to delete — return success
+// Key Vault doesn't exist yet, none of the names exist — report them as not found
 // instead of provisioning it just to tear down.
 func (b *ByocAzure) DeleteConfig(ctx context.Context, secrets *defangv1.Secrets) error {
 	defer term.Timing()()
@@ -226,7 +226,11 @@ func (b *ByocAzure) DeleteConfig(ctx context.Context, secrets *defangv1.Secrets)
 		return err
 	}
 	if !found {
-		return nil // nothing configured yet, nothing to delete
+		// No vault means none of the names exist; report them like any other missing config
+		if len(secrets.Names) > 0 {
+			return byoc.ErrConfigNotFound(secrets.Names)
+		}
+		return nil
 	}
 	var missing []string
 	for _, name := range secrets.Names {
