@@ -1,32 +1,5 @@
 # Development defaults; omitted settings use these defaults.
 config:
-  pulumi:autonaming: # BYOC replaces the Defang prefix.
-    pattern: "Defang-${project}-${stack}-${name}-${hex(7)}"
-    providers:
-      aws:
-        resources:
-          "aws:lb/loadBalancer:LoadBalancer": { pattern: "${project}-${stack}-${hex(4)}" }
-          "aws:lb/targetGroup:TargetGroup": { pattern: "${name}-${hex(4)}" }
-          "aws:ecs/service:Service": { pattern: "${name}-${hex(7)}" } # Already scoped to a cluster.
-          "aws:elasticache/subnetGroup:SubnetGroup": { pattern: "defang-${project}-${stack}-${name}-${hex(7)}" }
-          "aws:ecr/repository:Repository": { pattern: "defang-${project}-${stack}-${name}-${hex(7)}" }
-          "aws:rds/subnetGroup:SubnetGroup": { pattern: "defang-${project}-${stack}-${name}-${hex(7)}" }
-      azure-native:
-        resources:
-          "azure-native:containerregistry:Registry": { pattern: "${name}${stack}${hex(7)}" } # Alphanumeric, 5-50 chars.
-          "azure-native:containerregistry:Task": { pattern: "${name}-${hex(7)}" }
-          "azure-native:app:ManagedEnvironment": { pattern: "Defang-${project}-${stack}-${hex(7)}" }
-          "azure-native:operationalinsights:Workspace": { pattern: "Defang-${project}-${stack}-${hex(7)}" } # 4-63 chars; avoid repeating the project.
-          "azure-native:app:Job": { pattern: "${name}-${hex(7)}" } # 2-32 chars, lowercase alphanumeric and hyphens only.
-      scaleway:
-        resources:
-          "scaleway:registry/namespace:Namespace": { pattern: "defang-${name}-${hex(7)}" }
-      gcp: # Lowercase, up to 63 chars.
-        pattern: "defang-${project}-${stack}-${name}-${hex(7)}"
-        resources:
-          "gcp:serviceaccount/account:Account": { pattern: "${name}-${hex(4)}" }
-          "gcp:cloudrunv2/service:Service": { pattern: "${project}-${stack}-${name}-${hex(7)}" } # Up to 49 chars.
-          "gcp:redis/instance:Instance": { pattern: "${project}-${name}-${hex(7)}" } # Up to 40 chars.
   defang-aws:log-retention-days: 1
   defang-aws:allow-burstable: true
   defang-aws:rds-node-type: "burstable"
