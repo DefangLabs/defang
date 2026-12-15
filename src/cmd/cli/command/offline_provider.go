@@ -39,3 +39,10 @@ func (offlineProvider) PrepareDomainDelegation(context.Context, client.PrepareDo
 func (offlineProvider) Deploy(context.Context, *client.DeployRequest) (*client.DeployResponse, error) {
 	return nil, dryrun.ErrDryRun
 }
+
+// DNSResolver: there is no shard domain offline, so public/private service names are left as is.
+func (offlineProvider) ServicePrivateDNS(name string) string { return name }
+
+func (offlineProvider) ServicePublicDNS(name string, _ string) string { return name }
+
+func (offlineProvider) UpdateShardDomain(context.Context) error { return errOffline }
