@@ -130,7 +130,7 @@ func TestComposeUp(t *testing.T) {
 	mc := client.MockFabricClient{DelegateDomain: "example.com"}
 	mp := &mockDeployProvider{MockProvider: client.MockProvider{UploadUrl: server.URL + "/"}}
 	stack := &stacks.Parameters{
-		Provider: client.ProviderDefang,
+		Provider: client.ProviderAWS,
 	}
 
 	t.Run("happy path", func(t *testing.T) {
@@ -389,7 +389,7 @@ func TestComposeUpStops(t *testing.T) {
 			}
 
 			stack := &stacks.Parameters{
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 			}
 
 			resp, project, err := ComposeUp(ctx, fabric, provider, stack, ComposeUpParams{
@@ -486,7 +486,7 @@ func TestComposeUpRecipe(t *testing.T) {
 				MockProvider:      client.MockProvider{UploadUrl: server.URL + "/"},
 				prevProjectUpdate: tt.prevUpdate,
 			}
-			stack := &stacks.Parameters{Provider: client.ProviderDefang}
+			stack := &stacks.Parameters{Provider: client.ProviderAWS}
 
 			_, _, err := ComposeUp(t.Context(), fabric, provider, stack, ComposeUpParams{
 				Recipe:     tt.recipe,
@@ -505,7 +505,7 @@ func TestComposeUpRecipe(t *testing.T) {
 
 func TestComposeConfigWithoutLogin(t *testing.T) {
 	fabric := client.MockFabricClient{}
-	provider := &client.PlaygroundProvider{FabricClient: fabric}
+	provider := client.MockProvider{}
 
 	project := &compose.Project{}
 	stack := &stacks.Parameters{}

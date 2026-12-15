@@ -93,10 +93,10 @@ func TestPrintProviderMismatchWarnings(t *testing.T) {
 		provider client.ProviderID
 		env      map[string]string
 	}{
-		{"defang with no env", client.ProviderDefang, nil},
-		{"defang with AWS env", client.ProviderDefang, map[string]string{"AWS_PROFILE": "x"}},
-		{"defang with DO env", client.ProviderDefang, map[string]string{"DIGITALOCEAN_TOKEN": "x"}},
-		{"defang with Azure env", client.ProviderDefang, map[string]string{"AZURE_SUBSCRIPTION_ID": "x"}},
+		{"defang with no env", client.ProviderAWS, nil},
+		{"defang with AWS env", client.ProviderAWS, map[string]string{"AWS_PROFILE": "x"}},
+		{"defang with DO env", client.ProviderAWS, map[string]string{"DIGITALOCEAN_TOKEN": "x"}},
+		{"defang with Azure env", client.ProviderAWS, map[string]string{"AZURE_SUBSCRIPTION_ID": "x"}},
 		{"azure with no env", client.ProviderAzure, nil},
 		{"azure with env set", client.ProviderAzure, map[string]string{"AZURE_SUBSCRIPTION_ID": "sub"}},
 		{"do with no env", client.ProviderDO, nil},
@@ -158,13 +158,13 @@ func TestLoadSession(t *testing.T) {
 			},
 			existingStack: &stacks.Parameters{
 				Name:     "existingstack",
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 			},
 			expectedStack: &stacks.Parameters{
 				Name:     "existingstack",
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Variables: map[string]string{
-					"DEFANG_PROVIDER": "defang",
+					"DEFANG_PROVIDER": "aws",
 				},
 			},
 		},
@@ -279,7 +279,7 @@ services:
 	t.Setenv("DEFANG_PROVIDER", "aws")
 
 	ctx := t.Context()
-	stack := &stacks.Parameters{Name: "production", Provider: client.ProviderDefang}
+	stack := &stacks.Parameters{Name: "production", Provider: client.ProviderAWS}
 	sm := &mockStacksManager{}
 	sm.On("GetStack", ctx, mock.Anything).Return(stack, "local", nil)
 	loader := NewSessionLoader(client.MockFabricClient{}, sm, SessionLoaderOptions{
@@ -294,7 +294,7 @@ services:
 	env := project.Services["web"].Environment
 	require.NotNil(t, env["PROVIDER"])
 	require.NotNil(t, env["STACK"])
-	assert.Equal(t, "defang", *env["PROVIDER"])
+	assert.Equal(t, "aws", *env["PROVIDER"])
 	assert.Equal(t, "production", *env["STACK"])
 	sm.AssertExpectations(t)
 }

@@ -1,6 +1,7 @@
 package command
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,6 +10,9 @@ import (
 	"testing"
 
 	"github.com/DefangLabs/defang/src/pkg/auth"
+	"github.com/DefangLabs/defang/src/pkg/cli/client"
+	"github.com/DefangLabs/defang/src/pkg/session"
+	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 )
 
@@ -19,7 +23,29 @@ func resetConfigSetFlags() {
 	RootCmd.PersistentFlags().Set("dry-run", "false")
 }
 
+// fakeConfigProvider is a minimal in-memory provider (any other method panics).
+type fakeConfigProvider struct {
+	client.Provider
+}
+
+func (fakeConfigProvider) Authenticate(context.Context, bool) error { return nil }
+func (fakeConfigProvider) AccountInfo(context.Context) (*client.AccountInfo, error) {
+	return &client.AccountInfo{Provider: client.ProviderAWS}, nil
+}
+func (fakeConfigProvider) ListConfig(context.Context, *defangv1.ListConfigsRequest) (*defangv1.Secrets, error) {
+	return &defangv1.Secrets{}, nil
+}
+func (fakeConfigProvider) PutConfig(context.Context, *defangv1.PutConfigRequest) error { return nil }
+func (fakeConfigProvider) GetStackName() string                                        { return "beta" }
+func (fakeConfigProvider) SetCanIUseConfig(*defangv1.CanIUseResponse)                  {}
+
 func TestConfigSetFlagConflicts(t *testing.T) {
+	origNewProvider := session.NewProvider
+	session.NewProvider = func(context.Context, client.ProviderID, client.FabricClient, string) (client.Provider, error) {
+		return fakeConfigProvider{}, nil
+	}
+	t.Cleanup(func() { session.NewProvider = origNewProvider })
+
 	mockService := &mockFabricService{}
 	_, handler := defangv1connect.NewFabricControllerHandler(mockService)
 	t.Chdir("../../../../src/testdata/sanity")
@@ -69,104 +95,104 @@ func TestConfigSetFlagConflicts(t *testing.T) {
 	}{
 		{
 			name:        "cannot use --random with --env",
-			args:        []string{"config", "set", "KEY1", "KEY2", "-e", "--random", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "KEY1", "KEY2", "-e", "--random", "--provider=aws", "--project-name=app"},
 			expectedErr: "cannot use --random with --env",
 		},
 		{
 			name:        "cannot use --random with --env-file",
-			args:        []string{"config", "set", "KEY1", "--random", "--env-file=" + envFilePath, "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "KEY1", "--random", "--env-file=" + envFilePath, "--provider=aws", "--project-name=app"},
 			expectedErr: "cannot use --random with --env-file",
 		},
 		{
 			name:        "cannot use --env with --env-file",
-			args:        []string{"config", "set", "KEY1", "-e", "--env-file=" + envFilePath, "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "KEY1", "-e", "--env-file=" + envFilePath, "--provider=aws", "--project-name=app"},
 			expectedErr: "cannot use --env with --env-file",
 		},
 		{
 			name:        "no args with no flags",
-			args:        []string{"config", "set", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "--provider=aws", "--project-name=app"},
 			expectedErr: "provide CONFIG argument or use --env-file to read from a file",
 		},
 		{
 			name:        "too many args with no flags",
-			args:        []string{"config", "set", "KEY1", "KEY2", "KEY3", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "KEY1", "KEY2", "KEY3", "--provider=aws", "--project-name=app"},
 			expectedErr: "too many arguments; provide a single CONFIG or use --env, --random, or --env-file",
 		},
 		{
 			name:        "no args with --random",
-			args:        []string{"config", "set", "--random", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "--random", "--provider=aws", "--project-name=app"},
 			expectedErr: "provide CONFIG argument or use --env-file to read from a file",
 		},
 		{
 			name:        "no args with --env",
-			args:        []string{"config", "set", "--env", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "--env", "--provider=aws", "--project-name=app"},
 			expectedErr: "provide CONFIG argument or use --env-file to read from a file",
 		},
 		{
 			name:        "no args with --env-file",
-			args:        []string{"config", "set", "--env-file", "--provider=defang", "--project-name=app"},
-			expectedErr: "failed to read env file \"--provider=defang\": open --provider=defang: no such file or directory",
+			args:        []string{"config", "set", "--env-file", "--provider=aws", "--project-name=app"},
+			expectedErr: "failed to read env file \"--provider=aws\": open --provider=aws: no such file or directory",
 		},
 		{
 			name:        "some KEY=VALUE and some keys without =",
-			args:        []string{"config", "set", "KEY1=somevalue", "KEY2", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "KEY1=somevalue", "KEY2", "--provider=aws", "--project-name=app"},
 			expectedErr: "when setting multiple configs, all must be in KEY=VALUE format",
 		},
 		{
 			name:        "--env-file with config not in file",
-			args:        []string{"config", "set", "--env-file=" + envFilePath, "NONEXISTENT_KEY", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "--env-file=" + envFilePath, "NONEXISTENT_KEY", "--provider=aws", "--project-name=app"},
 			expectedErr: "config \"NONEXISTENT_KEY\" not found in env file",
 		},
 		{
 			name:        "--env with config not in environment",
-			args:        []string{"config", "set", "--env", "NONEXISTENT_KEY", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "--env", "NONEXISTENT_KEY", "--provider=aws", "--project-name=app"},
 			expectedErr: "environment variable \"NONEXISTENT_KEY\" not found",
 		},
 		{
 			name: "valid use of --env",
-			args: []string{"config", "set", "KEY1", "KEY2", "--env", "--provider=defang", "--project-name=app"},
+			args: []string{"config", "set", "KEY1", "KEY2", "--env", "--provider=aws", "--project-name=app"},
 		},
 		{
 			name: "valid use of --random",
-			args: []string{"config", "set", "KEY1", "KEY2", "--random", "--provider=defang", "--project-name=app"},
+			args: []string{"config", "set", "KEY1", "KEY2", "--random", "--provider=aws", "--project-name=app"},
 		},
 		{
 			name: "valid use of --env-file",
-			args: []string{"config", "set", "--env-file=" + envFilePath, "--provider=defang", "--project-name=app"},
+			args: []string{"config", "set", "--env-file=" + envFilePath, "--provider=aws", "--project-name=app"},
 		},
 		{
 			name: "valid use of --env-file with specific configs",
-			args: []string{"config", "set", "--env-file=" + envFilePath, "TEST_KEY", "ANOTHER_KEY", "--provider=defang", "--project-name=app"},
+			args: []string{"config", "set", "--env-file=" + envFilePath, "TEST_KEY", "ANOTHER_KEY", "--provider=aws", "--project-name=app"},
 		},
 		{
 			name: "no = in KEY=VALUE format; interactive mode",
-			args: []string{"config", "set", "KEY1", "--provider=defang", "--project-name=app"},
+			args: []string{"config", "set", "KEY1", "--provider=aws", "--project-name=app"},
 		},
 		{
 			name: "valid use of KEY=VALUE format",
-			args: []string{"config", "set", "KEY1=somevalue", "--provider=defang", "--project-name=app"},
+			args: []string{"config", "set", "KEY1=somevalue", "--provider=aws", "--project-name=app"},
 		},
 		{
 			name:        "value given as a second arg instead of KEY=VALUE",
-			args:        []string{"config", "set", "KEY1", "s3cr3t-not-a-file", "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "KEY1", "s3cr3t-not-a-file", "--provider=aws", "--project-name=app"},
 			expectedErr: "expected the second argument to be a file containing the value, but couldn't read it (no such file or directory); to set the value directly, use: defang config set KEY1=VALUE",
 			secret:      "s3cr3t",
 		},
 		{
 			name:        "long value given as a second arg instead of KEY=VALUE",
-			args:        []string{"config", "set", "KEY1", longValue, "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "KEY1", longValue, "--provider=aws", "--project-name=app"},
 			expectedErr: "to set the value directly, use: defang config set KEY1=VALUE",
 			secret:      "s3cr3t",
 		},
 		{
 			name:        "malformed env file",
-			args:        []string{"config", "set", "--env-file=" + badEnvFilePath, "--provider=defang", "--project-name=app"},
+			args:        []string{"config", "set", "--env-file=" + badEnvFilePath, "--provider=aws", "--project-name=app"},
 			expectedErr: "failed to parse env file",
 			secret:      "s3cr3t",
 		},
 		{
 			name: "valid use of KEY=VALUE format with multiple args",
-			args: []string{"config", "set", "KEY1=somevalue", "KEY2=anothervalue", "--provider=defang", "--project-name=app"},
+			args: []string{"config", "set", "KEY1=somevalue", "KEY2=anothervalue", "--provider=aws", "--project-name=app"},
 		},
 	}
 

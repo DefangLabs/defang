@@ -375,10 +375,10 @@ func TestNewProvider(t *testing.T) {
 
 	ctx := t.Context()
 
-	t.Run("Nil loader auto provider non-interactive should load playground provider", func(t *testing.T) {
-		p := cli.NewProvider(ctx, client.ProviderAuto, client.MockFabricClient{}, "")
-		if _, ok := p.(*client.PlaygroundProvider); !ok {
-			t.Errorf("Expected provider to be of type *cliClient.PlaygroundProvider, got %T", p)
+	t.Run("auto provider should return ErrNoProvider", func(t *testing.T) {
+		_, err := cli.NewProvider(ctx, client.ProviderAuto, client.MockFabricClient{}, "")
+		if !errors.Is(err, cli.ErrNoProvider) {
+			t.Errorf("Expected ErrNoProvider, got %v", err)
 		}
 	})
 
@@ -408,7 +408,7 @@ func TestNewProvider(t *testing.T) {
 			global.Stack = stacks.Parameters{}
 		})
 
-		p := cli.NewProvider(ctx, client.ProviderAWS, client.MockFabricClient{}, "")
+		p, _ := cli.NewProvider(ctx, client.ProviderAWS, client.MockFabricClient{}, "")
 		err := canIUseProvider(ctx, p, "project", 0, true)
 		if err != nil {
 			t.Errorf("CanIUseProvider() failed: %v", err)
@@ -440,7 +440,7 @@ func TestNewProvider(t *testing.T) {
 			global.Stack = stacks.Parameters{}
 		})
 
-		p := cli.NewProvider(ctx, client.ProviderAWS, client.MockFabricClient{}, "")
+		p, _ := cli.NewProvider(ctx, client.ProviderAWS, client.MockFabricClient{}, "")
 		err := canIUseProvider(ctx, p, "project", 0, true)
 		if err != nil {
 			t.Errorf("CanIUseProvider() failed: %v", err)
@@ -580,7 +580,7 @@ func TestFabricUnreachable(t *testing.T) {
 	}{
 		{
 			name:    "compose config works offline",
-			command: []string{"compose", "config", "--provider=defang", "--non-interactive"},
+			command: []string{"compose", "config", "--provider=aws", "--non-interactive"},
 		},
 		{
 			name:    "whoami needs Fabric",

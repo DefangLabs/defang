@@ -24,7 +24,6 @@ type FabricClient interface {
 	GetDefaultStack(context.Context, *defangv1.GetDefaultStackRequest) (*defangv1.GetStackResponse, error)
 	GetDelegateSubdomainZone(context.Context, *defangv1.GetDelegateSubdomainZoneRequest) (*defangv1.DelegateSubdomainZoneResponse, error)
 	GetFabricClient() defangv1connect.FabricControllerClient
-	GetPlaygroundProjectDomain(context.Context) (*defangv1.GetPlaygroundProjectDomainResponse, error)
 	GetRecipe(context.Context, *defangv1.GetRecipeRequest) (*defangv1.GetRecipeResponse, error)
 	GetRequestedTenant() types.TenantNameOrID
 	GetStack(context.Context, *defangv1.GetStackRequest) (*defangv1.GetStackResponse, error)

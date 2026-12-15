@@ -27,8 +27,8 @@ func cdCommand(cmd *cobra.Command, command client.CdCommand, args []string, fabr
 	detach, _ := cmd.Flags().GetBool("detach")
 
 	providerID := global.Stack.Provider
-	if providerID == client.ProviderDefang || providerID == client.ProviderAuto {
-		return errors.New("cannot run CD commands with the Defang Playground provider; please specify a different provider with --provider")
+	if providerID == client.ProviderAuto {
+		return errors.New("no provider specified; please specify a provider with --provider")
 	}
 
 	var errs []error
@@ -45,13 +45,16 @@ func cdCommand(cmd *cobra.Command, command client.CdCommand, args []string, fabr
 			errs = append(errs, errors.New("invalid argument: "+arg+", project and stack name cannot be empty"))
 			continue
 		}
-		provider := cli.NewProvider(ctx, providerID, fabric, stackName)
+		provider, err := cli.NewProvider(ctx, providerID, fabric, stackName)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		if err := authenticateProvider(ctx, provider); err != nil {
 			errs = append(errs, fmt.Errorf("authenticating provider for %q: %w", arg, err))
 			continue
 		}
-		err := canIUseProvider(ctx, provider, projectName, 0, allowUpgrade)
-		if err != nil {
+		if err := canIUseProvider(ctx, provider, projectName, 0, allowUpgrade); err != nil {
 			errs = append(errs, fmt.Errorf("validating provider for %q: %w", arg, err))
 			continue
 		}
@@ -146,10 +149,13 @@ var cdListCmd = &cobra.Command{
 		all, _ := cmd.Flags().GetBool("all")
 
 		providerID := global.Stack.Provider
-		if providerID == client.ProviderDefang || providerID == client.ProviderAuto {
-			return errors.New("cannot list projects with the Defang Playground provider; please specify a different provider with --provider")
+		if providerID == client.ProviderAuto {
+			return errors.New("no provider specified; please specify a provider with --provider")
 		}
-		provider := cli.NewProvider(ctx, providerID, global.Client, "") // stack name is not needed for listing projects
+		provider, err := cli.NewProvider(ctx, providerID, global.Client, "") // stack name is not needed for listing projects
+		if err != nil {
+			return err
+		}
 
 		if remote && all {
 			return errors.New("--all cannot be used with --remote")

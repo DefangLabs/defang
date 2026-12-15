@@ -13,7 +13,6 @@ const (
 	ProviderAuto     ProviderID = "auto"
 	ProviderAWS      ProviderID = "aws"
 	ProviderAzure    ProviderID = "azure"
-	ProviderDefang   ProviderID = "defang"
 	ProviderDO       ProviderID = "digitalocean"
 	ProviderGCP      ProviderID = "gcp"
 	ProviderScaleway ProviderID = "scaleway"
@@ -21,7 +20,6 @@ const (
 
 var allProviders = []ProviderID{
 	ProviderAuto,
-	ProviderDefang,
 	ProviderAWS,
 	ProviderDO,
 	ProviderGCP,
@@ -30,7 +28,7 @@ var allProviders = []ProviderID{
 }
 
 func ByocProviders() []ProviderID {
-	return allProviders[2:] // skip "auto" and "defang"
+	return allProviders[1:] // skip "auto"
 }
 
 func (p ProviderID) String() string {
@@ -45,8 +43,6 @@ func (p ProviderID) Name() string {
 		return "AWS"
 	case ProviderAzure:
 		return "Azure"
-	case ProviderDefang:
-		return "Defang Playground"
 	case ProviderDO:
 		return "DigitalOcean"
 	case ProviderGCP:
@@ -64,8 +60,6 @@ func (p ProviderID) Value() defangv1.Provider {
 		return defangv1.Provider_AWS
 	case ProviderAzure:
 		return defangv1.Provider_AZURE
-	case ProviderDefang:
-		return defangv1.Provider_DEFANG
 	case ProviderDO:
 		return defangv1.Provider_DIGITALOCEAN
 	case ProviderGCP:
@@ -94,8 +88,6 @@ func (p *ProviderID) SetValue(val defangv1.Provider) {
 		*p = ProviderAWS
 	case defangv1.Provider_AZURE:
 		*p = ProviderAzure
-	case defangv1.Provider_DEFANG:
-		*p = ProviderDefang
 	case defangv1.Provider_DIGITALOCEAN:
 		*p = ProviderDO
 	case defangv1.Provider_GCP:

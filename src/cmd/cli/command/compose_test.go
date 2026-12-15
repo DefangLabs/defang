@@ -1,10 +1,8 @@
 package command
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +11,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
 	"github.com/DefangLabs/defang/src/pkg/debug"
-	"github.com/DefangLabs/defang/src/pkg/term"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
@@ -41,29 +38,6 @@ func TestInitializeTailCmd(t *testing.T) {
 			}
 		}
 	})
-}
-
-func TestPrintPlaygroundPortalServiceURLs(t *testing.T) {
-	defaultTerm := term.DefaultTerm
-	t.Cleanup(func() {
-		term.DefaultTerm = defaultTerm
-	})
-
-	var stdout, stderr bytes.Buffer
-	term.DefaultTerm = term.NewTerm(os.Stdin, &stdout, &stderr)
-
-	global.Stack.Provider = client.ProviderDefang
-	global.FabricAddr = client.DefaultFabricAddr
-	printPlaygroundPortalServiceURLs([]*defangv1.ServiceInfo{
-		{
-			Service: &defangv1.Service{Name: "service1"},
-		}})
-	const want = ` * Monitor your services' status in the defang portal
-   - https://portal.defang.io/service/service1
-`
-	if got := stdout.String(); got != want {
-		t.Errorf("got %q, want %q", got, want)
-	}
 }
 
 type unauthedMockFabricClient struct {

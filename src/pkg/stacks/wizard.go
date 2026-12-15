@@ -79,10 +79,7 @@ func (w *Wizard) CollectRemainingParameters(ctx context.Context, params *Paramet
 		params.Provider = providerID
 	}
 
-	// Clear region for Defang provider as it doesn't use regions
-	if params.Provider == client.ProviderDefang {
-		params.Region = ""
-	} else if params.Region == "" {
+	if params.Region == "" {
 		defaultRegion := client.GetRegion(params.Provider)
 		region, err := w.ec.RequestString(ctx, "Which region do you want to deploy to?", "region",
 			elicitations.WithDefault(defaultRegion),
@@ -93,7 +90,7 @@ func (w *Wizard) CollectRemainingParameters(ctx context.Context, params *Paramet
 		params.Region = region
 	}
 
-	if params.Recipe == modes.RecipeUnspecified && params.Provider != client.ProviderDefang {
+	if params.Recipe == modes.RecipeUnspecified {
 		// Skip the prompt entirely when Fabric reports no active recipes.
 		if recipeNames := w.activeRecipeNames(ctx); len(recipeNames) > 0 {
 			recipeName, err := w.ec.RequestEnum(ctx, "Which recipe (deployment mode) do you want to deploy with?", "recipe",

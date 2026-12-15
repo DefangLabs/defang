@@ -43,7 +43,7 @@ func TestComposeUp_DockerfileValidation(t *testing.T) {
 			}
 
 			stack := &stacks.Parameters{
-				Provider: client.ProviderDefang, // Use a valid provider to avoid panic
+				Provider: client.ProviderAWS, // Use a valid provider to avoid panic
 			}
 
 			// Try to do a ComposeUp with the project
@@ -86,7 +86,7 @@ func TestComposeUp_DockerfileValidationSkipped(t *testing.T) {
 	}
 
 	stack := &stacks.Parameters{
-		Provider: client.ProviderDefang, // Use a valid provider to avoid panic
+		Provider: client.ProviderAWS, // Use a valid provider to avoid panic
 	}
 
 	mockFabric := client.MockFabricClient{DelegateDomain: "example.com"}

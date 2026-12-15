@@ -754,20 +754,20 @@ func TestGetStack(t *testing.T) {
 			},
 			localStack: &Parameters{
 				Name:     "localstack",
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Region:   "us-test-2",
 				Variables: map[string]string{
-					"DEFANG_PROVIDER": "defang",
+					"DEFANG_PROVIDER": "aws",
 					"FOO":             "bar",
 				},
 			},
 			expectedStack: &Parameters{
 				Name:      "localstack",
-				Provider:  client.ProviderDefang,
+				Provider:  client.ProviderAWS,
 				Variables: map[string]string{},
 			},
 			expectedEnv: map[string]string{
-				"DEFANG_PROVIDER": "defang",
+				"DEFANG_PROVIDER": "aws",
 				"FOO":             "bar",
 			},
 		},
@@ -886,7 +886,7 @@ func TestGetStack(t *testing.T) {
 			},
 			localStack: &Parameters{
 				Name:     "composestack",
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Region:   "us-test-2",
 				Variables: map[string]string{
 					"COMPOSE_PROJECT_NAME": "myproject",
@@ -895,7 +895,7 @@ func TestGetStack(t *testing.T) {
 			},
 			expectedStack: &Parameters{
 				Name:     "composestack",
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Variables: map[string]string{
 					"COMPOSE_PROJECT_NAME": "myproject",
 					"COMPOSE_PATH":         "./docker-compose.yml:./docker-compose.override.yml",

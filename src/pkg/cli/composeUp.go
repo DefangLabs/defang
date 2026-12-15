@@ -201,14 +201,12 @@ func ComposeUp(ctx context.Context, fabric client.FabricClient, provider client.
 			}
 		}
 
-		if _, ok := provider.(*client.PlaygroundProvider); !ok { // Do not need upload URLs for Playground
-			statesUrl, eventsUrl, err = GetStatesAndEventsUploadUrls(ctx, project.Name, provider, fabric)
-			if err != nil {
-				return nil, project, err
-			}
-			deployRequest.StatesUrl = statesUrl
-			deployRequest.EventsUrl = eventsUrl
+		statesUrl, eventsUrl, err = GetStatesAndEventsUploadUrls(ctx, project.Name, provider, fabric)
+		if err != nil {
+			return nil, project, err
 		}
+		deployRequest.StatesUrl = statesUrl
+		deployRequest.EventsUrl = eventsUrl
 
 		resp, err = provider.Deploy(ctx, deployRequest)
 		if err != nil {

@@ -245,7 +245,7 @@ func TestWizardCollectParameters(t *testing.T) {
 			cleanupEnv:  func() {},
 			expectError: false,
 			expectedResult: &Parameters{
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Region:   "",
 				Name:     "defang",
 			},
@@ -631,7 +631,7 @@ func TestWizardCollectRemainingParameters(t *testing.T) {
 			cleanupEnv:  func() {},
 			expectError: false,
 			expectedResult: &Parameters{
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Region:   "",
 				Name:     "defang-playground",
 			},
@@ -708,7 +708,7 @@ func TestWizardCollectRemainingParameters(t *testing.T) {
 		{
 			name: "Defang provider with name - no region needed",
 			initialParams: &Parameters{
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Name:     "my-defang-stack",
 			},
 			setupMock:   func(m *mockElicitationsController) {},
@@ -716,7 +716,7 @@ func TestWizardCollectRemainingParameters(t *testing.T) {
 			cleanupEnv:  func() {},
 			expectError: false,
 			expectedResult: &Parameters{
-				Provider: client.ProviderDefang,
+				Provider: client.ProviderAWS,
 				Region:   "",
 				Name:     "my-defang-stack",
 			},

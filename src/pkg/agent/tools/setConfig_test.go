@@ -45,13 +45,13 @@ func (m *MockSetConfigCLI) Connect(ctx context.Context, fabricAddr string) (*cli
 	return m.ReturnedGrpcClient, nil
 }
 
-func (m *MockSetConfigCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabricClient client.FabricClient, stack string) client.Provider {
+func (m *MockSetConfigCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabricClient client.FabricClient, stack string) (client.Provider, error) {
 	m.NewProviderCalled = true
 	if m.ReturnedProvider != nil {
-		return m.ReturnedProvider
+		return m.ReturnedProvider, nil
 	}
 	// Return a simple mock provider to avoid nil pointer issues
-	return &MockProvider{}
+	return &MockProvider{}, nil
 }
 
 // MockProvider implements a minimal subset of client.Provider interface for testing

@@ -41,7 +41,7 @@ func TestWhoami(t *testing.T) {
 	url := strings.TrimPrefix(server.URL, "http://")
 	const requestedTenant = "tenant-1"
 	grpcClient, _ := ConnectWithTenant(ctx, url, requestedTenant)
-	provider := client.PlaygroundProvider{FabricClient: grpcClient}
+	provider := fabricTestProvider{fabric: grpcClient}
 
 	userInfo := &auth.UserInfo{
 		AllTenants: []auth.WorkspaceInfo{
@@ -59,7 +59,7 @@ func TestWhoami(t *testing.T) {
 	}
 
 	want := ShowAccountData{
-		Provider:       client.ProviderDefang,
+		Provider:       client.ProviderAWS,
 		SubscriberTier: "Pro",
 		Region:         "us-west-2",
 		Workspace:      "Tenant One",

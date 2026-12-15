@@ -14,6 +14,9 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/term"
 )
 
+// NewProvider creates the provider for a stack; a variable so tests can substitute a fake.
+var NewProvider = cli.NewProvider
+
 type StacksManager interface {
 	TargetDirectory() string // test only
 	Load(ctx context.Context, name string) (*stacks.Parameters, error)
@@ -51,7 +54,10 @@ func (sl *SessionLoader) LoadSession(ctx context.Context) (*Session, error) {
 		return nil, err
 	}
 	// load provider with selected stack
-	provider := cli.NewProvider(ctx, stack.Provider, sl.client, stack.Name)
+	provider, err := NewProvider(ctx, stack.Provider, sl.client, stack.Name)
+	if err != nil {
+		return nil, err
+	}
 	loaderOptions := sl.opts.LoaderOptions
 	loaderOptions.DefaultEnvFiles = StackEnvFiles(stack)
 	loaderOptions.InterpolationEnv = map[string]string{
@@ -64,11 +70,7 @@ func (sl *SessionLoader) LoadSession(ctx context.Context) (*Session, error) {
 		Provider: provider,
 	}
 
-	extraMsg := ""
-	if stack.Provider == client.ProviderDefang {
-		extraMsg = "; consider using BYOC (https://s.defang.io/byoc)"
-	}
-	term.Infof("Using the %q stack on %s from %s%s", stack.Name, stack.Provider, whence, extraMsg)
+	term.Infof("Using the %q stack on %s from %s", stack.Name, stack.Provider, whence)
 
 	printProviderMismatchWarnings(ctx, stack.Provider)
 	return session, nil
@@ -110,23 +112,6 @@ func StackEnvFiles(stack *stacks.Parameters) []string {
 }
 
 func printProviderMismatchWarnings(ctx context.Context, provider client.ProviderID) {
-	if provider == client.ProviderDefang {
-		// Ignore any env vars when explicitly using the Defang playground provider
-		// Defaults to defang provider in non-interactive mode
-		if env := pkg.AwsInEnv(); env != "" {
-			term.Warnf("AWS environment variables were detected (%v); did you forget --provider=aws or DEFANG_PROVIDER=aws?", env)
-		}
-		if env := pkg.DoInEnv(); env != "" {
-			term.Warnf("DigitalOcean environment variable was detected (%v); did you forget --provider=digitalocean or DEFANG_PROVIDER=digitalocean?", env)
-		}
-		if env := pkg.GcpInEnv(); env != "" {
-			term.Warnf("GCP project environment variable was detected (%v); did you forget --provider=gcp or DEFANG_PROVIDER=gcp?", env)
-		}
-		if env := pkg.AzureInEnv(); env != "" {
-			term.Warnf("Azure environment variables were detected (%v); did you forget --provider=azure or DEFANG_PROVIDER=azure?", env)
-		}
-	}
-
 	switch provider {
 	case client.ProviderAWS:
 		if !awsInConfig(ctx) {
