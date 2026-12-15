@@ -564,6 +564,7 @@ func (b *ByocScaleway) ListConfig(ctx context.Context, req *defangv1.ListConfigs
 
 // DeleteConfig deletes secrets from Scaleway Secret Manager.
 func (b *ByocScaleway) DeleteConfig(ctx context.Context, secrets *defangv1.Secrets) error {
+	var missing []string
 	for _, name := range secrets.Names {
 		secretName := b.getSecretName(secrets.Project, name)
 		term.Debugf("Deleting config %q", secretName)
@@ -584,8 +585,11 @@ func (b *ByocScaleway) DeleteConfig(ctx context.Context, secrets *defangv1.Secre
 			}
 		}
 		if !found {
-			return fmt.Errorf("config not found: %s", name)
+			missing = append(missing, name)
 		}
+	}
+	if len(missing) > 0 {
+		return byoc.ErrConfigNotFound(missing)
 	}
 	return nil
 }

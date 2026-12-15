@@ -746,12 +746,20 @@ func (b *ByocGcp) PrepareDomainDelegation(ctx context.Context, req client.Prepar
 }
 
 func (b *ByocGcp) DeleteConfig(ctx context.Context, req *defangv1.Secrets) error {
+	var missing []string
 	for _, name := range req.Names {
 		secretId := b.resourceName(req.Project, name)
 		term.Debugf("Deleting secret %q", secretId)
 		if err := b.driver.DeleteSecret(ctx, secretId); err != nil {
+			if gcp.IsNotFound(err) {
+				missing = append(missing, name)
+				continue
+			}
 			return fmt.Errorf("failed to delete secret %q: %w", secretId, err)
 		}
+	}
+	if len(missing) > 0 {
+		return byoc.ErrConfigNotFound(missing)
 	}
 	return nil
 }

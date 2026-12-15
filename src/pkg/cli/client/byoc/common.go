@@ -3,11 +3,13 @@ package byoc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg"
 	"github.com/DefangLabs/defang/src/pkg/term"
 )
@@ -22,6 +24,13 @@ var (
 	ErrLocalPulumiStopped  = errors.New("local pulumi command succeeded; stopping")
 	PulumiConfigPassphrase = pkg.Getenv("PULUMI_CONFIG_PASSPHRASE", "asdf") // FIXME: allow override in .defang file
 )
+
+// ErrConfigNotFound reports config names that did not exist when removing them.
+// DeleteConfig implementations on all providers remove every name that exists
+// first, and only then return this error (CodeNotFound) listing the missing names.
+func ErrConfigNotFound(missing []string) error {
+	return connect.NewError(connect.CodeNotFound, fmt.Errorf("config not found: %s", strings.Join(missing, ", ")))
+}
 
 func getPulumiAccessToken() (string, error) {
 	pat := os.Getenv("PULUMI_ACCESS_TOKEN")

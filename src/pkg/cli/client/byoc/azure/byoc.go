@@ -228,12 +228,20 @@ func (b *ByocAzure) DeleteConfig(ctx context.Context, secrets *defangv1.Secrets)
 	if !found {
 		return nil // nothing configured yet, nothing to delete
 	}
+	var missing []string
 	for _, name := range secrets.Names {
 		secretName := keyvault.ToSecretName(name)
 		term.Debugf("Deleting Key Vault secret %q", secretName)
 		if err := b.kv.DeleteSecret(ctx, secretName); err != nil {
+			if errors.Is(err, keyvault.ErrSecretNotFound) {
+				missing = append(missing, name)
+				continue
+			}
 			return fmt.Errorf("failed to delete Key Vault secret %q: %w", name, err)
 		}
+	}
+	if len(missing) > 0 {
+		return byoc.ErrConfigNotFound(missing)
 	}
 	return nil
 }
