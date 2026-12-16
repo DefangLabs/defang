@@ -65,6 +65,18 @@ func CollectDefangTools(ec elicitations.Controller, sc StackConfig) []ai.Tool {
 				return HandleLogsTool(ctx.Context, params, cli, ec, sc)
 			},
 		),
+		// TODO: revive after #2317 (BYOC estimate); see estimate.go
+		// ai.NewTool("estimate",
+		// 	"Estimate the cost of deploying a Defang project to AWS or GCP",
+		// 	func(ctx *ai.ToolContext, params EstimateParams) (string, error) {
+		// 		loader, err := common.ConfigureAgentLoader(params.LoaderParams, sc.Stack)
+		// 		if err != nil {
+		// 			return "Failed to configure loader", err
+		// 		}
+		// 		cli := &DefaultToolCLI{}
+		// 		return HandleEstimateTool(ctx.Context, loader, params, cli, sc)
+		// 	},
+		// ),
 		ai.NewTool("select_stack",
 			"Select the deployment stack for the Defang project",
 			func(ctx *ai.ToolContext, params SelectStackParams) (string, error) {

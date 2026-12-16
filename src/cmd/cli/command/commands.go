@@ -276,6 +276,10 @@ func SetupCommands(version string) {
 	up.Hidden = true // hidden from top-level menu
 	RootCmd.AddCommand(up)
 
+	// TODO: revive after #2317 (BYOC estimate); see estimate.go
+	// estimateCmd := makeEstimateCmd()
+	// RootCmd.AddCommand(estimateCmd)
+
 	// Debug Command
 	debugCmd.Flags().String("etag", "", "deployment ID (ETag) of the service")
 	debugCmd.Flags().MarkHidden("etag")
