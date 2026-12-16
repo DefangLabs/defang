@@ -29,13 +29,15 @@ func makeDeploymentsCmd(use string) *cobra.Command {
 				return err
 			}
 
-			if len(localStacks) == 0 && global.Stack.Provider != client.ProviderAuto && global.Stack.Provider != "" {
-				// No stack files: inspect the stack selected by the flags/environment (default "beta")
+			if global.Stack.Provider != client.ProviderAuto && global.Stack.Provider != "" {
+				// Include the stack selected by the flags/environment (default "beta"), which may have no stack file
 				name := global.Stack.Name
 				if name == "" {
 					name = stacks.DefaultBeta
 				}
-				localStacks = []stacks.ListItem{{Name: name, Provider: global.Stack.Provider, Region: global.Stack.Region}}
+				if (global.Stack.Name != "" || len(localStacks) == 0) && !slices.ContainsFunc(localStacks, func(item stacks.ListItem) bool { return item.Name == name }) {
+					localStacks = append(localStacks, stacks.ListItem{Name: name, Provider: global.Stack.Provider, Region: global.Stack.Region})
+				}
 			}
 
 			return cli.DeploymentsList(cmd.Context(), global.Client, cli.ListDeploymentsParams{
