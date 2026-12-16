@@ -222,14 +222,6 @@ func (m MockFabricClient) CreateDelegateSubdomainZone(context.Context, *defangv1
 	return &defangv1.DelegateSubdomainZoneResponse{Zone: "example.com"}, nil
 }
 
-func (m MockFabricClient) PutStack(ctx context.Context, req *defangv1.PutStackRequest) error {
-	return nil
-}
-
-func (m MockFabricClient) DeleteStack(ctx context.Context, req *defangv1.DeleteStackRequest) error {
-	return nil
-}
-
 func (m MockFabricClient) PutDeployment(ctx context.Context, req *defangv1.PutDeploymentRequest) error {
 	return nil
 }
@@ -284,15 +276,6 @@ func (m MockFabricClient) CreateUploadURL(ctx context.Context, req *defangv1.Upl
 
 func (m MockFabricClient) GetTenantName() types.TenantLabel {
 	return "tenant-mock"
-}
-
-func (m MockFabricClient) GetDefaultStack(context.Context, *defangv1.GetDefaultStackRequest) (*defangv1.GetStackResponse, error) {
-	return &defangv1.GetStackResponse{
-		Stack: &defangv1.Stack{
-			Name:    "default",
-			Project: "default-project",
-		},
-	}, nil
 }
 
 func (m MockFabricClient) ResolveIPAddr(_ context.Context, _ *defangv1.ResolveIPAddrRequest) (*defangv1.ResolveIPAddrResponse, error) {

@@ -86,27 +86,9 @@ func (g GrpcClient) RevokeToken(ctx context.Context) error {
 	return err
 }
 
-func (g GrpcClient) PutStack(ctx context.Context, req *defangv1.PutStackRequest) error {
-	_, err := g.client.PutStack(ctx, connect.NewRequest(req))
-	return err
-}
-
 func (g GrpcClient) PutDeployment(ctx context.Context, req *defangv1.PutDeploymentRequest) error {
 	_, err := g.client.PutDeployment(ctx, connect.NewRequest(req))
 	return err
-}
-
-func (g GrpcClient) ListStacks(ctx context.Context, req *defangv1.ListStacksRequest) (*defangv1.ListStacksResponse, error) {
-	return getMsg(g.client.ListStacks(ctx, connect.NewRequest(req)))
-}
-
-func (g GrpcClient) DeleteStack(ctx context.Context, req *defangv1.DeleteStackRequest) error {
-	_, err := getMsg(g.client.DeleteStack(ctx, connect.NewRequest(req)))
-	return err
-}
-
-func (g GrpcClient) GetStack(ctx context.Context, req *defangv1.GetStackRequest) (*defangv1.GetStackResponse, error) {
-	return getMsg(g.client.GetStack(ctx, connect.NewRequest(req)))
 }
 
 func (g GrpcClient) ListDeployments(ctx context.Context, req *defangv1.ListDeploymentsRequest) (*defangv1.ListDeploymentsResponse, error) {
@@ -181,10 +163,6 @@ func (g GrpcClient) Preview(ctx context.Context, req *defangv1.PreviewRequest) (
 
 func (g GrpcClient) GenerateCompose(ctx context.Context, req *defangv1.GenerateComposeRequest) (*defangv1.GenerateComposeResponse, error) {
 	return getMsg(g.client.GenerateCompose(ctx, connect.NewRequest(req)))
-}
-
-func (g GrpcClient) GetDefaultStack(ctx context.Context, req *defangv1.GetDefaultStackRequest) (*defangv1.GetStackResponse, error) {
-	return getMsg(g.client.GetDefaultStack(ctx, connect.NewRequest(req)))
 }
 
 func (g GrpcClient) ResolveIPAddr(ctx context.Context, req *defangv1.ResolveIPAddrRequest) (*defangv1.ResolveIPAddrResponse, error) {

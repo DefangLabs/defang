@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/modes"
@@ -156,13 +155,11 @@ func (p *Parameters) Account() string {
 
 // for shell printing for converting to string format of StackParameters
 type ListItem struct {
-	Name       string
-	Provider   client.ProviderID
-	Mode       modes.Recipe
-	Region     string
-	Account    string
-	Default    bool
-	DeployedAt time.Time
+	Name     string
+	Provider client.ProviderID
+	Mode     modes.Recipe
+	Region   string
+	Account  string
 }
 
 func List() ([]ListItem, error) {

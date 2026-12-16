@@ -15,29 +15,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// mockFabricClientWithStacks is a minimal FabricClient mock for testing stackExists.
-type mockFabricClientWithStacks struct {
-	client.MockFabricClient
-	existingStacks  []*defangv1.Stack
-	listStacksErr   error
-	expectedProject string
-}
-
-func (m mockFabricClientWithStacks) GetStack(_ context.Context, req *defangv1.GetStackRequest) (*defangv1.GetStackResponse, error) {
-	if m.listStacksErr != nil {
-		return nil, m.listStacksErr
-	}
-	if m.expectedProject != "" && req.Project != m.expectedProject {
-		return &defangv1.GetStackResponse{}, nil
-	}
-	for _, s := range m.existingStacks {
-		if s.Name == req.Stack {
-			return &defangv1.GetStackResponse{Stack: s}, nil
-		}
-	}
-	return &defangv1.GetStackResponse{}, nil
-}
-
 const testComposeYaml = `services:
   web:
     image: nginx`
@@ -111,9 +88,9 @@ func TestStackListCmd(t *testing.T) {
 					Recipe:   modes.RecipeBalanced,
 				},
 			},
-			expectOutput: "NAME        DEFAULT  PROVIDER  REGION       ACCOUNT  MODE        DEPLOYEDAT\n" +
-				"teststack1           aws       us-test-2             AFFORDABLE    \n" +
-				"teststack2           gcp       us-central1           BALANCED      \n",
+			expectOutput: "NAME        PROVIDER  REGION       ACCOUNT  MODE\n" +
+				"teststack1  aws       us-test-2             AFFORDABLE  \n" +
+				"teststack2  gcp       us-central1           BALANCED    \n",
 		},
 	}
 	for _, tt := range tests {
@@ -153,11 +130,11 @@ func TestStackNewCmd(t *testing.T) {
 	})
 
 	tests := []struct {
-		interactive    bool
-		name           string
-		parameters     stacks.Parameters
-		existingStacks []*defangv1.Stack
-		expectErr      string
+		interactive   bool
+		name          string
+		parameters    stacks.Parameters
+		existingStack string
+		expectErr     string
 	}{
 		{
 			name: "valid parameters",
@@ -167,7 +144,6 @@ func TestStackNewCmd(t *testing.T) {
 				Region:   "us-test-2",
 				Recipe:   modes.RecipeAffordable,
 			},
-			existingStacks: []*defangv1.Stack{},
 		},
 		{
 			name: "missing stack name",
@@ -177,8 +153,7 @@ func TestStackNewCmd(t *testing.T) {
 				Region:   "us-test-2",
 				Recipe:   modes.RecipeAffordable,
 			},
-			existingStacks: []*defangv1.Stack{},
-			expectErr:      "invalid stack name",
+			expectErr: "invalid stack name",
 		},
 		{
 			name: "stack already exists",
@@ -188,7 +163,8 @@ func TestStackNewCmd(t *testing.T) {
 				Region:   "us-test-2",
 				Recipe:   modes.RecipeAffordable,
 			},
-			existingStacks: []*defangv1.Stack{{Name: "existingstack", Project: ""}},
+			existingStack: "existingstack",
+			expectErr:     "already exists",
 		},
 		{
 			name:        "stack already exists; interactive mode should error",
@@ -199,8 +175,8 @@ func TestStackNewCmd(t *testing.T) {
 				Region:   "us-test-2",
 				Recipe:   modes.RecipeAffordable,
 			},
-			existingStacks: []*defangv1.Stack{{Name: "existingstack", Project: ""}},
-			expectErr:      "already exists",
+			existingStack: "existingstack",
+			expectErr:     "already exists",
 		},
 	}
 
@@ -210,7 +186,10 @@ func TestStackNewCmd(t *testing.T) {
 			t.Chdir(t.TempDir())
 			os.WriteFile("compose.yaml", []byte(testComposeYaml), 0644)
 
-			global.Client = mockFabricClientWithStacks{existingStacks: tt.existingStacks}
+			if tt.existingStack != "" {
+				_, err := stacks.CreateInDirectory(".", stacks.Parameters{Name: tt.existingStack, Provider: client.ProviderAWS, Region: "us-test-2", Recipe: modes.RecipeAffordable})
+				assert.NoError(t, err)
+			}
 
 			// Recreate the cmd each subtest so flags reset cleanly
 			stackCreateCmd := makeStackNewCmd()
@@ -377,82 +356,25 @@ func TestLoadStackEnv(t *testing.T) {
 	}
 }
 
-func TestStackExists(t *testing.T) {
-	origClient := global.Client
-	t.Cleanup(func() { global.Client = origClient })
+func TestLocalStackExists(t *testing.T) {
+	t.Chdir(t.TempDir())
+	_, err := stacks.CreateInDirectory(".", stacks.Parameters{Name: "mystack", Provider: client.ProviderAWS, Region: "us-east-1", Recipe: modes.RecipeAffordable})
+	assert.NoError(t, err)
 
-	tests := []struct {
-		name            string
-		stackName       string
-		existingStacks  []*defangv1.Stack
-		listStacksErr   error
-		expectedProject string
-		want            bool
-		wantErr         bool
-	}{
-		{
-			name:            "stack exists",
-			stackName:       "mystack",
-			existingStacks:  []*defangv1.Stack{{Name: "mystack"}},
-			expectedProject: "testproject",
-			want:            true,
-		},
-		{
-			name:            "stack not found among others",
-			stackName:       "mystack",
-			existingStacks:  []*defangv1.Stack{{Name: "otherstack"}, {Name: "anotherstack"}},
-			expectedProject: "testproject",
-			want:            false,
-		},
-		{
-			name:            "no stacks exist",
-			stackName:       "mystack",
-			existingStacks:  []*defangv1.Stack{},
-			expectedProject: "testproject",
-			want:            false,
-		},
-		{
-			name:      "empty stack name always returns false",
-			stackName: "",
-			existingStacks: []*defangv1.Stack{
-				{Name: "mystack"},
-				{Name: ""},
-			},
-			expectedProject: "testproject",
-			want:            false,
-		},
-		{
-			name:            "wrong project returns false",
-			stackName:       "mystack",
-			existingStacks:  []*defangv1.Stack{{Name: "mystack"}},
-			expectedProject: "otherproject",
-			want:            false,
-		},
-		{
-			name:          "GetStack error is propagated",
-			stackName:     "mystack",
-			listStacksErr: context.DeadlineExceeded,
-			wantErr:       true,
-		},
-	}
+	exists, err := localStackExists("mystack")
+	assert.NoError(t, err)
+	assert.True(t, exists)
+	exists, err = localStackExists("otherstack")
+	assert.NoError(t, err)
+	assert.False(t, exists)
+	exists, err = localStackExists("")
+	assert.NoError(t, err)
+	assert.False(t, exists)
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			global.Client = mockFabricClientWithStacks{
-				existingStacks:  tt.existingStacks,
-				listStacksErr:   tt.listStacksErr,
-				expectedProject: tt.expectedProject,
-			}
-
-			got, err := remoteStackExists(t.Context(), "testproject", tt.stackName)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("stackExists() error = %v, wantErr %v", err, tt.wantErr)
-			}
-			if got != tt.want {
-				t.Errorf("stackExists() = %v, want %v", got, tt.want)
-			}
-		})
-	}
+	// an unreadable stack file is an error, not "missing"
+	assert.NoError(t, os.Mkdir(".defang/broken", 0755))
+	_, err = localStackExists("broken")
+	assert.Error(t, err)
 }
 
 func TestStackRemoveCmdUsesStackRegion(t *testing.T) {

@@ -524,7 +524,7 @@ func makeComposeDownCmd() *cobra.Command {
 
 			if remove {
 				// The down succeeded, so there is no active deployment left to confirm: remove without prompting.
-				if err := cli.RemoveStack(cmd.Context(), global.Client, session.Provider, ec, projectName, session.Stack.Name, true); err != nil {
+				if err := cli.RemoveStack(cmd.Context(), session.Provider, ec, projectName, session.Stack.Name, true); err != nil {
 					return err
 				}
 				term.Infof("Removed stack %q", session.Stack.Name)

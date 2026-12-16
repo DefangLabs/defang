@@ -57,7 +57,7 @@ func CdCommand(ctx context.Context, projectName string, provider client.Provider
 		action = defangv1.DeploymentAction_DEPLOYMENT_ACTION_DOWN
 		fallthrough
 	case client.CdCommandRefresh:
-		err := putDeploymentAndStack(ctx, provider, fabric, nil, putDeploymentParams{
+		err := putDeployment(ctx, provider, fabric, putDeploymentParams{
 			Action:      action,
 			CdId:        cd.CdId,
 			CdType:      cd.CdType,

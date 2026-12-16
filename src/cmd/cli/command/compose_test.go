@@ -7,11 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
 	"github.com/DefangLabs/defang/src/pkg/debug"
-	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
 func TestComposeDownRemoveDetachConflict(t *testing.T) {
@@ -40,17 +38,9 @@ func TestInitializeTailCmd(t *testing.T) {
 	})
 }
 
-type unauthedMockFabricClient struct {
-	client.MockFabricClient
-}
-
-func (c unauthedMockFabricClient) GetDefaultStack(context.Context, *defangv1.GetDefaultStackRequest) (*defangv1.GetStackResponse, error) {
-	return nil, connect.NewError(connect.CodeUnauthenticated, nil)
-}
-
 func TestComposeConfig(t *testing.T) {
 	// Test fix for https://github.com/DefangLabs/defang/issues/1894
-	global.Client = unauthedMockFabricClient{}
+	global.Client = client.MockFabricClient{}
 	t.Cleanup(func() {
 		global.Client = nil
 	})

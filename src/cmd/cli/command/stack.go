@@ -2,14 +2,14 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 
-	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/modes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
-	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 )
@@ -24,7 +24,6 @@ func makeStackCmd() *cobra.Command {
 	stackCmd.AddCommand(stackNewCmd)
 	stackListCmd := makeStackListCmd()
 	stackCmd.AddCommand(stackListCmd)
-	stackCmd.AddCommand(makeStackDefaultCmd())
 	stackRemoveCmd := makeStackRemoveCmd()
 	stackRemoveCmd.Hidden = true
 	stackCmd.AddCommand(stackRemoveCmd)
@@ -34,11 +33,10 @@ func makeStackCmd() *cobra.Command {
 
 func makeStackNewCmd() *cobra.Command {
 	var stackNewCmd = &cobra.Command{
-		Use:         "new [STACK_NAME]",
-		Aliases:     []string{"init", "create"},
-		Annotations: authNeededAlways, // stack tracked remotely
-		Args:        cobra.MaximumNArgs(1),
-		Short:       "Create a new Defang deployment stack",
+		Use:     "new [STACK_NAME]",
+		Aliases: []string{"init", "create"},
+		Args:    cobra.MaximumNArgs(1),
+		Short:   "Create a new Defang deployment stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 
@@ -58,8 +56,8 @@ func makeStackNewCmd() *cobra.Command {
 
 			if stackName != "" && global.Interactive() {
 				// Avoid prompting for stack parameters (interactive mode), if the stack name is provided, but the
-				// given stack name already exists in the project. The PutStack gRPC call would fail.
-				exists, err := remoteStackExists(ctx, projectName, stackName)
+				// given stack name already exists in the project.
+				exists, err := localStackExists(stackName)
 				if err != nil {
 					return err
 				}
@@ -91,7 +89,7 @@ func makeStackNewCmd() *cobra.Command {
 				return err
 			}
 
-			exists, err := remoteStackExists(ctx, projectName, params.Name)
+			exists, err := localStackExists(params.Name)
 			if err != nil {
 				return err
 			}
@@ -119,11 +117,10 @@ func makeStackNewCmd() *cobra.Command {
 
 func makeStackListCmd() *cobra.Command {
 	stackListCmd := &cobra.Command{
-		Use:         "list",
-		Aliases:     []string{"ls"},
-		Annotations: authNeededAlways, // stack tracked remotely
-		Args:        cobra.NoArgs,
-		Short:       "List existing Defang deployment stacks",
+		Use:     "list",
+		Aliases: []string{"ls"},
+		Args:    cobra.NoArgs,
+		Short:   "List existing Defang deployment stacks",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			loader := newLoaderForCommand(cmd)
@@ -148,46 +145,12 @@ func makeStackListCmd() *cobra.Command {
 				return err
 			}
 
-			columns := []string{"Name", "Default", "Provider", "Region", "Account", "Mode", "DeployedAt"}
+			columns := []string{"Name", "Provider", "Region", "Account", "Mode"}
 			return term.Table(stacks, columns...)
 		},
 	}
 	stackListCmd.Flags().Bool("json", false, "Output in JSON format")
 	return stackListCmd
-}
-
-func makeStackDefaultCmd() *cobra.Command {
-	var stackDefaultCmd = &cobra.Command{
-		Use:         "default STACK_NAME",
-		Aliases:     []string{"set-default", "select", "use"},
-		Annotations: authNeededAlways, // default stack tracked remotely
-		Args:        cobra.ExactArgs(1),
-		Short:       "Set the default Defang deployment stack for the current directory",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx := cmd.Context()
-			name := args[0]
-			loader := newLoaderForCommand(cmd)
-			projectName, _, err := loader.LoadProjectName(ctx)
-			if err != nil {
-				return err
-			}
-
-			workingDir, _ := loader.ProjectWorkingDir(ctx)
-			sm, err := stacks.NewManager(global.Client, workingDir, projectName, ec)
-			if err != nil {
-				return err
-			}
-
-			err = cli.SetDefaultStack(ctx, global.Client, sm, projectName, name)
-			if err != nil {
-				return err
-			}
-
-			term.Info(fmt.Sprintf("Stack %q is now the default stack for project %q\n", name, projectName))
-			return nil
-		},
-	}
-	return stackDefaultCmd
 }
 
 // newStackProvider is replaced in tests to observe the environment the provider is created with
@@ -196,11 +159,10 @@ var newStackProvider = cli.NewProvider
 func makeStackRemoveCmd() *cobra.Command {
 	var force bool
 	var stackRemoveCmd = &cobra.Command{
-		Use:         "remove STACK_NAME",
-		Aliases:     []string{"rm"},
-		Annotations: authNeededAlways, // stack tracked remotely
-		Args:        cobra.ExactArgs(1),
-		Short:       "Remove an existing Defang deployment stack",
+		Use:     "remove STACK_NAME",
+		Aliases: []string{"rm"},
+		Args:    cobra.ExactArgs(1),
+		Short:   "Remove an existing Defang deployment stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			name := args[0]
@@ -232,7 +194,7 @@ func makeStackRemoveCmd() *cobra.Command {
 					return fmt.Errorf("%w; use --force to remove the stack without checking for active deployments", err)
 				}
 			}
-			return cli.RemoveStack(ctx, global.Client, provider, ec, projectName, name, force)
+			return cli.RemoveStack(ctx, provider, ec, projectName, name, force)
 		},
 	}
 	stackRemoveCmd.Flags().BoolVarP(&force, "force", "", false, "Force removal of the stack even if it has active deployments")
@@ -241,11 +203,10 @@ func makeStackRemoveCmd() *cobra.Command {
 
 func makeStackShowCmd() *cobra.Command {
 	var stackShowCmd = &cobra.Command{
-		Use:         "show STACK_NAME",
-		Aliases:     []string{"get", "view", "describe"},
-		Annotations: authNeededAlways, // stack tracked remotely
-		Args:        cobra.ExactArgs(1),
-		Short:       "Show details of a Defang deployment stack",
+		Use:     "show STACK_NAME",
+		Aliases: []string{"get", "view", "describe"},
+		Args:    cobra.ExactArgs(1),
+		Short:   "Show details of a Defang deployment stack",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			name := args[0]
@@ -283,21 +244,15 @@ func promptForStackParameters(ctx context.Context, params *stacks.Parameters) er
 	return nil
 }
 
-func remoteStackExists(ctx context.Context, project string, stack string) (bool, error) {
+func localStackExists(stack string) (bool, error) {
 	if stack == "" {
 		return false, nil
 	}
-	resp, err := global.Client.GetStack(ctx, &defangv1.GetStackRequest{
-		Project: project,
-		Stack:   stack,
-	})
-	if err != nil {
-		if connect.CodeOf(err) == connect.CodeNotFound {
-			return false, nil
-		}
-		return false, err
+	_, err := stacks.ReadInDirectory(".", stack)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
 	}
-	return resp.GetStack() != nil, nil
+	return err == nil, err
 }
 
 func validateRecipeName(ctx context.Context, recipeName modes.Recipe) error {
