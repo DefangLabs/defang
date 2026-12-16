@@ -2,7 +2,9 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/modes"
@@ -55,7 +57,11 @@ func makeStackNewCmd() *cobra.Command {
 			if stackName != "" && global.Interactive() {
 				// Avoid prompting for stack parameters (interactive mode), if the stack name is provided, but the
 				// given stack name already exists in the project.
-				if localStackExists(stackName) {
+				exists, err := localStackExists(stackName)
+				if err != nil {
+					return err
+				}
+				if exists {
 					return fmt.Errorf("a stack with name %q already exists in project %q", stackName, projectName)
 				}
 			}
@@ -83,7 +89,11 @@ func makeStackNewCmd() *cobra.Command {
 				return err
 			}
 
-			if localStackExists(params.Name) {
+			exists, err := localStackExists(params.Name)
+			if err != nil {
+				return err
+			}
+			if exists {
 				return fmt.Errorf("stack with name %q already exists in project %q", params.Name, projectName)
 			}
 
@@ -234,12 +244,15 @@ func promptForStackParameters(ctx context.Context, params *stacks.Parameters) er
 	return nil
 }
 
-func localStackExists(stack string) bool {
+func localStackExists(stack string) (bool, error) {
 	if stack == "" {
-		return false
+		return false, nil
 	}
 	_, err := stacks.ReadInDirectory(".", stack)
-	return err == nil
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 func validateRecipeName(ctx context.Context, recipeName modes.Recipe) error {

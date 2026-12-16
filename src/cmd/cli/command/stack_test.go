@@ -361,9 +361,20 @@ func TestLocalStackExists(t *testing.T) {
 	_, err := stacks.CreateInDirectory(".", stacks.Parameters{Name: "mystack", Provider: client.ProviderAWS, Region: "us-east-1", Recipe: modes.RecipeAffordable})
 	assert.NoError(t, err)
 
-	assert.True(t, localStackExists("mystack"))
-	assert.False(t, localStackExists("otherstack"))
-	assert.False(t, localStackExists(""))
+	exists, err := localStackExists("mystack")
+	assert.NoError(t, err)
+	assert.True(t, exists)
+	exists, err = localStackExists("otherstack")
+	assert.NoError(t, err)
+	assert.False(t, exists)
+	exists, err = localStackExists("")
+	assert.NoError(t, err)
+	assert.False(t, exists)
+
+	// an unreadable stack file is an error, not "missing"
+	assert.NoError(t, os.Mkdir(".defang/broken", 0755))
+	_, err = localStackExists("broken")
+	assert.Error(t, err)
 }
 
 func TestStackRemoveCmdUsesStackRegion(t *testing.T) {
