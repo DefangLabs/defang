@@ -15,7 +15,8 @@ import (
 )
 
 type DeploymentLineItem struct {
-	Account     string
+	AccountId   string
+	DeployedAt  string // no longer populated (project.pb has no timestamp); kept for output schema compatibility
 	Deployment  string
 	ProjectName string
 	Stack       string
@@ -85,7 +86,7 @@ func getDeployments(ctx context.Context, fabric client.FabricClient, params List
 			recipeName = update.Mode.String() // legacy fallback
 		}
 		deployments = append(deployments, DeploymentLineItem{
-			Account:     item.Account,
+			AccountId:   item.Account,
 			Deployment:  update.Etag,
 			ProjectName: projectName,
 			Stack:       item.Name,
@@ -99,11 +100,11 @@ func getDeployments(ctx context.Context, fabric client.FabricClient, params List
 
 func printDeployments(deployments []DeploymentLineItem) error {
 	slices.SortStableFunc(deployments, func(a, b DeploymentLineItem) int {
-		return strings.Compare(strings.Join([]string{a.ProjectName, a.Stack, a.Provider, a.Account, a.Region}, "|"),
-			strings.Join([]string{b.ProjectName, b.Stack, b.Provider, b.Account, b.Region}, "|"))
+		return strings.Compare(strings.Join([]string{a.ProjectName, a.Stack, a.Provider, a.AccountId, a.Region}, "|"),
+			strings.Join([]string{b.ProjectName, b.Stack, b.Provider, b.AccountId, b.Region}, "|"))
 	})
 
-	return term.Table(deployments, "ProjectName", "Stack", "Provider", "Account", "Region", "Deployment", "Mode")
+	return term.Table(deployments, "ProjectName", "Stack", "Provider", "AccountId", "Region", "Deployment", "Mode", "DeployedAt")
 }
 
 // newProviderForDeployments is a variable so tests can stub it.
