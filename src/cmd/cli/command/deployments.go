@@ -4,7 +4,8 @@ import (
 	"slices"
 
 	"github.com/DefangLabs/defang/src/pkg/cli"
-	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
+	"github.com/DefangLabs/defang/src/pkg/cli/client"
+	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/spf13/cobra"
 )
 
@@ -17,31 +18,35 @@ func makeDeploymentsCmd(use string) *cobra.Command {
 		Short:       "List all deployments",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var limit, _ = cmd.Flags().GetUint32("limit")
-			var all, _ = cmd.Flags().GetBool("all")
-			var listType defangv1.DeploymentType
-			if all {
-				listType = defangv1.DeploymentType_DEPLOYMENT_TYPE_HISTORY
-			} else {
-				listType = defangv1.DeploymentType_DEPLOYMENT_TYPE_ACTIVE
-			}
-
 			loader := newLoaderForCommand(cmd)
 			projectName, _, err := loader.LoadProjectName(cmd.Context())
 			if err != nil {
-				if listType == defangv1.DeploymentType_DEPLOYMENT_TYPE_HISTORY {
-					return err
+				return err
+			}
+
+			localStacks, err := stacks.ListInDirectory(".")
+			if err != nil {
+				return err
+			}
+
+			if len(localStacks) == 0 && global.Stack.Provider != client.ProviderAuto && global.Stack.Provider != "" {
+				// No stack files: inspect the stack selected by the flags/environment (default "beta")
+				name := global.Stack.Name
+				if name == "" {
+					name = stacks.DefaultBeta
 				}
+				localStacks = []stacks.ListItem{{Name: name, Provider: global.Stack.Provider, Region: global.Stack.Region}}
 			}
 
 			return cli.DeploymentsList(cmd.Context(), global.Client, cli.ListDeploymentsParams{
-				ListType:    listType,
 				ProjectName: projectName,
 				StackName:   global.Stack.Name,
+				Stacks:      localStacks,
 				Limit:       limit,
 			})
 		},
 	}
 	deploymentsCmd.PersistentFlags().Uint32P("limit", "l", 10, "maximum number of deployments to list")
-	deploymentsCmd.PersistentFlags().BoolP("all", "a", false, "show all deployments, including stopped")
+	deploymentsCmd.PersistentFlags().BoolP("all", "a", false, "show all deployments (currently the same as the default)")
 	return deploymentsCmd
 }

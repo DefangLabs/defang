@@ -2,19 +2,18 @@ package cli
 
 import (
 	"context"
-	"sort"
+	"errors"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
+	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
-	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
 type DeploymentLineItem struct {
 	AccountId   string
 	Deployment  string
-	DeployedAt  string
 	ProjectName string
 	Stack       string
 	Provider    string
@@ -23,67 +22,77 @@ type DeploymentLineItem struct {
 }
 
 type ListDeploymentsParams struct {
-	ListType    defangv1.DeploymentType
 	ProjectName string
 	StackName   string
+	Stacks      []stacks.ListItem // the stacks to inspect, typically from the local .defang directory
 	Limit       uint32
 }
 
-func DeploymentsList(ctx context.Context, client client.FabricClient, params ListDeploymentsParams) error {
-	response, err := client.ListDeployments(ctx, &defangv1.ListDeploymentsRequest{
-		Type:    params.ListType,
-		Project: params.ProjectName,
-		Stack:   params.StackName,
-		Limit:   params.Limit,
-	})
-	if err != nil {
-		return err
-	}
-
-	numDeployments := len(response.Deployments)
+// DeploymentsList prints the latest deployment of each known stack, as recorded in
+// the project.pb file in the cloud storage of the stack's own cloud account.
+func DeploymentsList(ctx context.Context, fabric client.FabricClient, params ListDeploymentsParams) error {
+	deployments := getDeployments(ctx, fabric, params)
+	numDeployments := len(deployments)
 	if numDeployments == 0 {
-		var active string
-		if params.ListType == defangv1.DeploymentType_DEPLOYMENT_TYPE_ACTIVE {
-			active = " active"
-		}
-		var err error
 		if params.ProjectName == "" {
-			_, err = term.Warnf("No%s deployments found; use --workspace to specify a different workspace", active)
-		} else {
-			_, err = term.Warnf("No%s deployments found for project %q; use --workspace to specify a different workspace", active, params.ProjectName)
+			_, err := term.Warn("No deployments found")
+			return err
 		}
+		_, err := term.Warnf("No deployments found for project %q", params.ProjectName)
 		return err
 	}
+	if params.Limit > 0 && uint32(numDeployments) > params.Limit {
+		deployments = deployments[:params.Limit]
+	}
+	return printDeployments(deployments)
+}
 
-	// map to Deployment struct
-	deployments := make([]DeploymentLineItem, numDeployments)
-	for i, d := range response.Deployments {
-		deployedAt := d.Timestamp.AsTime().Local().Format(time.RFC3339)
-		recipeName := d.Recipe.GetName()
+func getDeployments(ctx context.Context, fabric client.FabricClient, params ListDeploymentsParams) []DeploymentLineItem {
+	var deployments []DeploymentLineItem
+	for _, item := range params.Stacks {
+		if params.StackName != "" && item.Name != params.StackName {
+			continue
+		}
+		provider, err := newProviderForDeployments(ctx, item.Provider, fabric, item.Name)
+		if err != nil {
+			term.Warnf("Skipping stack %q: %v", item.Name, err)
+			continue
+		}
+		projectName := params.ProjectName
+		update, err := provider.GetProjectUpdate(ctx, projectName)
+		if errors.Is(err, client.ErrNotExist) {
+			continue // not deployed
+		}
+		if err != nil {
+			// Most likely missing credentials for that cloud
+			term.Warnf("Skipping stack %q (%s): %v", item.Name, item.Provider, err)
+			continue
+		}
+		recipeName := update.GetRecipe().GetName()
 		if recipeName == "" {
-			recipeName = d.Mode.String() // legacy fallback
+			recipeName = update.Mode.String() // legacy fallback
 		}
-		deployments[i] = DeploymentLineItem{
-			AccountId:   d.ProviderAccountId,
-			DeployedAt:  deployedAt,
-			Deployment:  d.Id,
-			ProjectName: d.Project,
-			Stack:       d.Stack,
-			Provider:    strings.ToLower(d.Provider.String()),
-			Region:      d.Region,
+		deployments = append(deployments, DeploymentLineItem{
+			AccountId:   item.Account,
+			Deployment:  update.Etag,
+			ProjectName: projectName,
+			Stack:       item.Name,
+			Provider:    strings.ToLower(item.Provider.String()),
+			Region:      item.Region,
 			Mode:        recipeName,
-		}
+		})
 	}
+	return deployments
+}
 
-	// sort by project name, provider, account id, and region
-	sortKeys := make([]string, numDeployments)
-	for i, d := range deployments {
-		// TODO: allow user to specify sort order
-		sortKeys[i] = strings.Join([]string{d.ProjectName, d.Stack, d.Provider, d.AccountId, d.Region}, "|")
-	}
-	sort.SliceStable(sortKeys, func(i, j int) bool {
-		return sortKeys[i] < sortKeys[j]
+func printDeployments(deployments []DeploymentLineItem) error {
+	slices.SortStableFunc(deployments, func(a, b DeploymentLineItem) int {
+		return strings.Compare(strings.Join([]string{a.ProjectName, a.Stack, a.Provider, a.AccountId, a.Region}, "|"),
+			strings.Join([]string{b.ProjectName, b.Stack, b.Provider, b.AccountId, b.Region}, "|"))
 	})
 
-	return term.Table(deployments, "ProjectName", "Stack", "Provider", "AccountId", "Region", "Deployment", "Mode", "DeployedAt")
+	return term.Table(deployments, "ProjectName", "Stack", "Provider", "AccountId", "Region", "Deployment", "Mode")
 }
+
+// newProviderForDeployments is a variable so tests can stub it.
+var newProviderForDeployments = NewProvider
