@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/DefangLabs/defang/src/pkg/elicitations"
 	"github.com/DefangLabs/defang/src/pkg/term"
@@ -139,16 +138,11 @@ func makeStackSelectorLabels(stacks []ListItem) map[string]string {
 func stackLabelParts(stacks []ListItem) [][]string {
 	partsList := make([][]string, len(stacks))
 	for i, s := range stacks {
-		var deployedAt string
-		if !s.DeployedAt.IsZero() {
-			deployedAt = "last deployed " + s.DeployedAt.Format(time.UnixDate)
-		}
 		partsList[i] = []string{
 			s.Name,
 			s.Provider.String(),
 			s.Account,
 			s.Region,
-			deployedAt,
 		}
 	}
 	return partsList

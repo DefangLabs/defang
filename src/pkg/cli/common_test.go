@@ -59,7 +59,7 @@ func TestPutDeploymentAndStack(t *testing.T) {
 			}
 			provider := client.MockProvider{}
 
-			err := putDeploymentAndStack(context.Background(), provider, fabric, nil, putDeploymentParams{
+			err := putDeployment(context.Background(), provider, fabric, putDeploymentParams{
 				Action:      defangv1.DeploymentAction_DEPLOYMENT_ACTION_UP,
 				ProjectName: "test-project",
 			})

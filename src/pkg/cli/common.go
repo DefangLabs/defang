@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
-	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
@@ -56,41 +54,13 @@ type putDeploymentParams struct {
 	Recipe       *defangv1.Recipe
 }
 
-func putDeploymentAndStack(ctx context.Context, provider client.Provider, fabric client.FabricClient, stack *stacks.Parameters, req putDeploymentParams) error {
+func putDeployment(ctx context.Context, provider client.Provider, fabric client.FabricClient, req putDeploymentParams) error {
 	accountInfo, err := provider.AccountInfo(ctx)
 	if err != nil {
 		return err
 	}
 
 	now := timestamppb.Now()
-
-	if req.Action == defangv1.DeploymentAction_DEPLOYMENT_ACTION_UP {
-		stackFile, err := stacks.Marshal(stack)
-		if err != nil {
-			return err
-		}
-
-		err = fabric.PutStack(ctx, &defangv1.PutStackRequest{
-			Stack: &defangv1.Stack{
-				Name:              provider.GetStackName(),
-				Project:           req.ProjectName,
-				Provider:          accountInfo.Provider.Value(),
-				Region:            accountInfo.Region,
-				Mode:              req.Mode,
-				ProviderAccountId: accountInfo.AccountID,
-				LastDeployedAt:    now,
-				StackFile:         []byte(stackFile),
-				Recipe:            req.Recipe,
-			},
-		})
-		if err != nil {
-			if connect.CodeOf(err) == connect.CodeAlreadyExists {
-				term.Debugf("Stack %q already exists; proceeding to track deployment: %v", provider.GetStackName(), err)
-			} else {
-				return err
-			}
-		}
-	}
 
 	origin := getDeploymentOriginFromEnvironment()
 	originMetadata := getDeploymentOriginMetadataFromEnvironment()

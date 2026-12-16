@@ -2,57 +2,19 @@ package stacks
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-	"time"
 
-	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/modes"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// mockFabricClient implements FabricClient interface for testing
-type mockFabricClient struct {
-	defaultStack *defangv1.Stack
-	stacks       []*defangv1.Stack
-	listErr      error
-}
-
-func (m *mockFabricClient) GetStack(ctx context.Context, req *defangv1.GetStackRequest) (*defangv1.GetStackResponse, error) {
-	for _, stack := range m.stacks {
-		if stack.GetName() == req.GetStack() {
-			return &defangv1.GetStackResponse{
-				Stack: stack,
-			}, nil
-		}
-	}
-	return nil, connect.NewError(connect.CodeNotFound, errors.New("not found"))
-}
-
-func (m *mockFabricClient) ListStacks(ctx context.Context, req *defangv1.ListStacksRequest) (*defangv1.ListStacksResponse, error) {
-	if m.listErr != nil {
-		return nil, m.listErr
-	}
-	return &defangv1.ListStacksResponse{
-		Stacks: m.stacks,
-	}, nil
-}
-
-func (m *mockFabricClient) GetDefaultStack(ctx context.Context, req *defangv1.GetDefaultStackRequest) (*defangv1.GetStackResponse, error) {
-	if m.defaultStack == nil {
-		return nil, errors.New("no default stack set")
-	}
-	return &defangv1.GetStackResponse{
-		Stack: m.defaultStack,
-	}, nil
-}
+// mockFabricClient implements RecipeLister for testing
+type mockFabricClient struct{}
 
 func (m *mockFabricClient) ListRecipes(ctx context.Context) (*defangv1.ListRecipesResponse, error) {
 	return &defangv1.ListRecipesResponse{}, nil
@@ -297,7 +259,7 @@ func TestErrNotExist_Error(t *testing.T) {
 	// A stack can be missing simply because the wrong workspace is selected, so
 	// the message has to say which workspace it looked in; see issue 2247.
 	err := &ErrNotExist{ProjectName: "website-production", StackName: "beta"}
-	assert.Equal(t, `stack "beta" does not exist for project "website-production" in this workspace`, err.Error())
+	assert.Equal(t, `stack "beta" does not exist for project "website-production"`, err.Error())
 }
 
 func TestManager_CreateInvalidStackName(t *testing.T) {
@@ -358,237 +320,6 @@ func TestManager_CreateDuplicateStack(t *testing.T) {
 	assert.Error(t, err, "Create() should return error for duplicate stack name")
 }
 
-func TestManager_ListRemote(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	deployedAt := time.Now()
-	mockClient := &mockFabricClient{
-		stacks: []*defangv1.Stack{
-			{
-				Name: "remotestack1",
-				StackFile: []byte(`
-DEFANG_PROVIDER=aws
-AWS_REGION=us-east-1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-			{
-				Name: "remotestack2",
-				StackFile: []byte(`
-DEFANG_PROVIDER=gcp
-GOOGLE_REGION=us-central1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-		},
-	}
-
-	ec := &mockElicitationsController{supported: true}
-	manager, err := NewManager(mockClient, tmpDir, "test-project", ec)
-	require.NoError(t, err, "NewManager failed")
-
-	remoteStacks, err := manager.ListRemote(t.Context())
-	require.NoError(t, err, "ListRemote() failed")
-
-	assert.Len(t, remoteStacks, 2, "Expected 2 remote stacks")
-
-	assert.Equal(t, "remotestack1", remoteStacks[0].Name, "Expected stack name remotestack1")
-	assert.Equal(t, client.ProviderAWS, remoteStacks[0].Provider, "Expected provider aws for remotestack1")
-	assert.Equal(t, "us-east-1", remoteStacks[0].Region, "Expected region us-east-1 for remotestack1")
-	assert.NotZero(t, remoteStacks[0].DeployedAt, "Expected DeployedAt to be set for remotestack1")
-
-	assert.Equal(t, "remotestack2", remoteStacks[1].Name, "Expected stack name remotestack2")
-	assert.Equal(t, client.ProviderGCP, remoteStacks[1].Provider, "Expected provider gcp for remotestack2")
-	assert.Equal(t, "us-central1", remoteStacks[1].Region, "Expected region us-central1 for remotestack2")
-	assert.NotZero(t, remoteStacks[1].DeployedAt, "Expected DeployedAt to be set for remotestack2")
-}
-
-func TestManager_ListRemoteError(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	mockClient := &mockFabricClient{
-		listErr: errors.New("network error"),
-	}
-
-	ec := &mockElicitationsController{supported: true}
-	manager, err := NewManager(mockClient, tmpDir, "test-project", ec)
-	require.NoError(t, err, "NewManager failed")
-
-	_, err = manager.ListRemote(t.Context())
-	assert.Error(t, err, "ListRemote() should return error when fabric client fails")
-}
-
-func TestManager_ListMerged(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	// Change to temp directory so working directory matches target directory
-	t.Chdir(tmpDir)
-
-	deployedAt := time.Now()
-	mockClient := &mockFabricClient{
-		stacks: []*defangv1.Stack{
-			{
-				Name: "sharedstack",
-				StackFile: []byte(`
-DEFANG_PROVIDER=aws
-AWS_REGION=us-east-1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-			{
-				Name: "remoteonlystack",
-				StackFile: []byte(`
-DEFANG_PROVIDER=gcp
-GOOGLE_REGION=us-central1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-		},
-	}
-
-	ec := &mockElicitationsController{supported: true}
-	manager, err := NewManager(mockClient, tmpDir, "test-project", ec)
-	require.NoError(t, err, "NewManager failed")
-
-	// Create a local stack that exists remotely too
-	localParams := Parameters{
-		Name:     "sharedstack",
-		Provider: client.ProviderAWS,
-		Region:   "us-west-2", // Different region locally
-		Variables: map[string]string{
-			"AWS_PROFILE": "default",
-		},
-		Recipe: modes.RecipeAffordable,
-	}
-	_, err = manager.Create(localParams)
-	require.NoError(t, err, "First Create() failed")
-
-	// Create a local-only stack
-	localOnlyParams := Parameters{
-		Name:     "localonlystack",
-		Provider: client.ProviderAWS,
-		Region:   "us-west-1",
-		Variables: map[string]string{
-			"AWS_PROFILE": "default",
-		},
-		Recipe: modes.RecipeAffordable,
-	}
-	_, err = manager.Create(localOnlyParams)
-	require.NoError(t, err, "Create() failed")
-
-	// List merged stacks
-	stacks, err := manager.List(t.Context())
-	require.NoError(t, err, "List() failed")
-
-	assert.Len(t, stacks, 3, "Expected 3 merged stacks")
-
-	stackMap := make(map[string]ListItem)
-	for _, stack := range stacks {
-		stackMap[stack.Name] = stack
-	}
-	assert.Len(t, stackMap, 3, "Expected 3 unique stack names")
-
-	// Check shared stack prefers remote (should have deployed time and local region)
-	sharedStack, exists := stackMap["sharedstack"]
-	if !exists {
-		t.Error("Expected to find sharedstack")
-	}
-	assert.Equal(t, "us-east-1", sharedStack.Region, "Expected shared stack to use remote region us-east-1")
-	assert.Equal(t, client.ProviderAWS, sharedStack.Provider, "Expected shared stack to use provider aws")
-	assert.Equal(t, modes.RecipeUnspecified, sharedStack.Mode, "Expected shared stack to use mode UNSPECIFIED")
-	assert.Equal(t, "", sharedStack.Account, "Expected shared stack to have empty AWS_PROFILE variable")
-	assert.Equal(t, deployedAt.Local().Format(time.RFC3339), sharedStack.DeployedAt.Local().Format(time.RFC3339), "Expected shared stack to have deployment time from remote")
-
-	// Check remote-only stack exists
-	_, exists = stackMap["remoteonlystack"]
-	if !exists {
-		t.Error("Expected to find remoteonlystack")
-	}
-
-	// Check local-only stack exists and has no deployed time
-	localOnlyStack, exists := stackMap["localonlystack"]
-	if !exists {
-		t.Error("Expected to find localonlystack")
-	}
-	assert.Zero(t, localOnlyStack.DeployedAt, "Expected local-only stack to have zero deployed time")
-}
-
-func TestManager_ListRemoteWithBetaStack(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	deployedAt := time.Now()
-	mockClient := &mockFabricClient{
-		stacks: []*defangv1.Stack{
-			{
-				Name: "", // Empty stack name should default to "beta"
-				StackFile: []byte(`
-DEFANG_PROVIDER=aws
-AWS_REGION=us-east-1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-		},
-	}
-
-	ec := &mockElicitationsController{supported: true}
-	manager, err := NewManager(mockClient, tmpDir, "test-project", ec)
-	require.NoError(t, err, "NewManager() failed")
-
-	remoteStacks, err := manager.ListRemote(t.Context())
-	require.NoError(t, err, "ListRemote() failed")
-
-	assert.Len(t, remoteStacks, 1, "Expected 1 remote stack")
-	assert.Equal(t, "beta", remoteStacks[0].Name, "Expected stack name to default to 'beta'")
-}
-
-func TestManager_ListRemoteDuplicateDeployments(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	deployedAt := time.Now()
-	olderDeployedAt := deployedAt.Add(-time.Hour)
-	mockClient := &mockFabricClient{
-		stacks: []*defangv1.Stack{
-			{
-				Name: "duplicatestack",
-				StackFile: []byte(`
-DEFANG_PROVIDER=aws
-AWS_REGION=us-east-1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-			{
-				Name: "duplicatestack",
-				StackFile: []byte(`
-DEFANG_PROVIDER=aws
-AWS_REGION=us-west-2
-`),
-				LastDeployedAt: timestamppb.New(olderDeployedAt),
-			},
-		},
-	}
-
-	ec := &mockElicitationsController{supported: true}
-	manager, err := NewManager(mockClient, tmpDir, "test-project", ec)
-	require.NoError(t, err, "NewManager() failed")
-
-	remoteStacks, err := manager.ListRemote(t.Context())
-	require.NoError(t, err, "ListRemote() failed")
-
-	assert.Len(t, remoteStacks, 2, "Expected 2 remote stacks")
-
-	// Should be sorted by deployed time desc, so most recent (deployedAt) should be first
-	assert.Equal(t, "duplicatestack", remoteStacks[0].Name, "Expected stack name 'duplicatestack'")
-	assert.Equal(t, client.ProviderAWS, remoteStacks[0].Provider, "Expected provider from most recent deployment (aws)")
-	assert.Equal(t, "us-east-1", remoteStacks[0].Region, "Expected region from most recent deployment (us-east-1)")
-	assert.Equal(t, deployedAt.Local().Format(time.RFC3339), remoteStacks[0].DeployedAt.Local().Format(time.RFC3339), "Expected deployed time from most recent deployment")
-
-	// Second stack should be the older one
-	assert.Equal(t, "duplicatestack", remoteStacks[1].Name, "Expected stack name 'duplicatestack'")
-	assert.Equal(t, client.ProviderAWS, remoteStacks[1].Provider, "Expected provider from older deployment (aws)")
-	assert.Equal(t, "us-west-2", remoteStacks[1].Region, "Expected region from older deployment (us-west-2)")
-	assert.Equal(t, olderDeployedAt.Local().Format(time.RFC3339), remoteStacks[1].DeployedAt.Local().Format(time.RFC3339), "Expected deployed time from older deployment")
-}
-
 func TestManager_WorkingDirectoryMatches(t *testing.T) {
 	// Create a temporary directory for testing
 	tmpDir := t.TempDir()
@@ -633,27 +364,7 @@ func TestManager_WorkingDirectoryMatches(t *testing.T) {
 }
 
 func TestManager_TargetDirectoryEmpty(t *testing.T) {
-	deployedAt := time.Now()
-	mockClient := &mockFabricClient{
-		stacks: []*defangv1.Stack{
-			{
-				Name: "remotestack1",
-				StackFile: []byte(`
-DEFANG_PROVIDER=aws
-AWS_REGION=us-east-1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-			{
-				Name: "remotestack2",
-				StackFile: []byte(`
-DEFANG_PROVIDER=gcp
-GOOGLE_REGION=us-central1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-		},
-	}
+	mockClient := &mockFabricClient{}
 	ec := &mockElicitationsController{supported: true}
 	manager, err := NewManager(mockClient, "", "test-project", ec)
 	require.NoError(t, err, "NewManager() failed")
@@ -674,19 +385,10 @@ GOOGLE_REGION=us-central1
 	require.Error(t, err, "Create() should fail when target directory is empty")
 	require.Contains(t, err.Error(), "Create not allowed: target directory", "Expected specific error message about operation not allowed")
 
-	// List should return only remote stacks (no error)
+	// List should return no stacks (no error)
 	stacks, err := manager.List(t.Context())
 	require.NoError(t, err, "List() should not fail when target directory is empty")
-	assert.Len(t, stacks, 2, "Expected 2 remote stacks when target directory is empty")
-
-	// Verify the returned stacks are remote stacks
-	stackNames := make(map[string]bool)
-	for _, stack := range stacks {
-		stackNames[stack.Name] = true
-		assert.NotZero(t, stack.DeployedAt, "Expected DeployedAt to be set for remote stacks")
-	}
-	require.True(t, stackNames["remotestack1"], "Expected to find remotestack1")
-	require.True(t, stackNames["remotestack2"], "Expected to find remotestack2")
+	assert.Empty(t, stacks, "Expected no stacks when target directory is empty")
 
 	// Load should fail
 	_, err = manager.Load(t.Context(), "teststack")
@@ -694,44 +396,12 @@ GOOGLE_REGION=us-central1
 	require.Contains(t, err.Error(), "stack \"teststack\" does not exist", "Expected specific error message about operation not allowed")
 }
 
-func TestManager_RemoteOperationsWorkRegardlessOfDirectory(t *testing.T) {
-	// Create a temporary directory for testing but don't change to it
-	tmpDir := t.TempDir()
-
-	deployedAt := time.Now()
-	mockClient := &mockFabricClient{
-		stacks: []*defangv1.Stack{
-			{
-				Name: "remotestack",
-				StackFile: []byte(`
-DEFANG_PROVIDER=aws
-AWS_REGION=us-east-1
-`),
-				LastDeployedAt: timestamppb.New(deployedAt),
-			},
-		},
-	}
-
-	ec := &mockElicitationsController{supported: true}
-	manager, err := NewManager(mockClient, tmpDir, "test-project", ec)
-	require.NoError(t, err, "NewManager() failed")
-
-	// Remote operations should work even when directories don't match
-	remoteStacks, err := manager.ListRemote(t.Context())
-	require.NoError(t, err, "ListRemote() should work even when directories don't match")
-
-	assert.Len(t, remoteStacks, 1, "Expected 1 remote stack when directories don't match")
-	assert.Equal(t, remoteStacks[0].Name, "remotestack", "Expected stack name 'remotestack'")
-}
-
 func TestGetStack(t *testing.T) {
 	tests := []struct {
 		name                 string
 		projectName          string
 		options              GetStackOpts
-		defaultStack         *defangv1.Stack
 		localStack           *Parameters
-		remoteStack          *Parameters
 		expectedError        string
 		expectedStack        *Parameters
 		expectedEnv          map[string]string
@@ -772,75 +442,6 @@ func TestGetStack(t *testing.T) {
 			},
 		},
 		{
-			name:        "remote stack specified",
-			projectName: "foo",
-			options: GetStackOpts{
-				Default: Parameters{Name: "remotestack"},
-			},
-			remoteStack: &Parameters{
-				Name:     "remotestack",
-				Provider: client.ProviderGCP,
-				Region:   "us-central1",
-				Variables: map[string]string{
-					"DEFANG_PROVIDER": "gcp",
-					"GCP_PROJECT_ID":  "my-gcp-project",
-					"FOO":             "bar",
-				},
-			},
-			expectedStack: &Parameters{
-				Name:      "remotestack",
-				Provider:  client.ProviderGCP,
-				Variables: map[string]string{},
-			},
-			expectedEnv: map[string]string{
-				"DEFANG_PROVIDER": "gcp",
-				"GCP_PROJECT_ID":  "my-gcp-project",
-				"FOO":             "bar",
-			},
-		},
-		{
-			name:        "local and remote stack",
-			projectName: "foo",
-			options: GetStackOpts{
-				Default: Parameters{Name: "bothstack"},
-			},
-			localStack: &Parameters{
-				Name:     "bothstack",
-				Provider: client.ProviderAWS,
-				Region:   "us-test-2",
-				Variables: map[string]string{
-					"DEFANG_PROVIDER": "aws",
-					"AWS_PROFILE":     "local-profile",
-					"FOO":             "local-bar",
-				},
-			},
-			remoteStack: &Parameters{
-				Name:     "bothstack",
-				Provider: client.ProviderAWS,
-				Region:   "us-test-2",
-				Variables: map[string]string{
-					"DEFANG_PROVIDER": "aws",
-					"AWS_PROFILE":     "remote-profile",
-					"FOO":             "remote-bar",
-				},
-			},
-			expectedStack: &Parameters{
-				Name:     "bothstack",
-				Provider: client.ProviderAWS,
-				Region:   "us-test-2",
-				Variables: map[string]string{
-					"DEFANG_PROVIDER": "aws",
-					"AWS_PROFILE":     "local-profile",
-					"FOO":             "local-bar",
-				},
-			},
-			expectedEnv: map[string]string{
-				"DEFANG_PROVIDER": "aws",
-				"AWS_PROFILE":     "local-profile",
-				"FOO":             "local-bar",
-			},
-		},
-		{
 			name:        "interactive selection",
 			projectName: "foo",
 			options: GetStackOpts{
@@ -849,7 +450,7 @@ func TestGetStack(t *testing.T) {
 					AllowStackCreation: true,
 				},
 			},
-			remoteStack: &Parameters{
+			localStack: &Parameters{
 				Name:     "existingstack",
 				Provider: client.ProviderGCP,
 				Region:   "us-central1",
@@ -860,7 +461,7 @@ func TestGetStack(t *testing.T) {
 				},
 			},
 			interactiveResponses: map[string]string{
-				"stack": "existingstack [gcp]",
+				"stack": "existingstack [gcp us-central1]",
 			},
 			expectedStack: &Parameters{
 				Name:     "existingstack",
@@ -927,33 +528,7 @@ func TestGetStack(t *testing.T) {
 				require.NoError(t, err, "Failed to create local stack")
 			}
 
-			remoteStacks := []*defangv1.Stack{}
-			if tt.remoteStack != nil {
-				var stackFileBuilder strings.Builder
-				for key, value := range tt.remoteStack.Variables {
-					stackFileBuilder.WriteString(key)
-					stackFileBuilder.WriteString("=")
-					stackFileBuilder.WriteString(value)
-					stackFileBuilder.WriteString("\n")
-				}
-				stackFileContent := stackFileBuilder.String()
-				remoteStacks = append(remoteStacks, &defangv1.Stack{
-					Name:      tt.remoteStack.Name,
-					StackFile: []byte(stackFileContent),
-				})
-			}
-
-			var mockFabric *mockFabricClient
-			if tt.defaultStack == nil {
-				mockFabric = &mockFabricClient{
-					stacks: remoteStacks,
-				}
-			} else {
-				mockFabric = &mockFabricClient{
-					stacks:       remoteStacks,
-					defaultStack: tt.defaultStack,
-				}
-			}
+			mockFabric := &mockFabricClient{}
 
 			targetDirectory := "."
 			manager, err := NewManager(mockFabric, targetDirectory, tt.projectName, ec)

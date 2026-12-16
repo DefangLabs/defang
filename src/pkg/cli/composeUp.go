@@ -215,7 +215,7 @@ func ComposeUp(ctx context.Context, fabric client.FabricClient, provider client.
 		action = defangv1.DeploymentAction_DEPLOYMENT_ACTION_UP
 	}
 
-	err = putDeploymentAndStack(ctx, provider, fabric, stack, putDeploymentParams{
+	err = putDeployment(ctx, provider, fabric, putDeploymentParams{
 		Action:       action,
 		ETag:         resp.Etag,
 		Mode:         recipe.Mode().Value(),
