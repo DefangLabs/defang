@@ -2,6 +2,7 @@ package byoc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"iter"
 	"strings"
