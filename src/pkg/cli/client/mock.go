@@ -16,7 +16,6 @@ import (
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 	composeTypes "github.com/compose-spec/compose-go/v2/types"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // MockIter creates an iter.Seq2 from a pre-populated list of responses and a final error.
@@ -243,21 +242,6 @@ func (m MockFabricClient) ListRecipes(ctx context.Context) (*defangv1.ListRecipe
 		return &defangv1.ListRecipesResponse{Recipes: []*defangv1.Recipe{m.Recipe}}, nil
 	}
 	return &defangv1.ListRecipesResponse{}, nil
-}
-
-func (m MockFabricClient) ListDeployments(ctx context.Context, req *defangv1.ListDeploymentsRequest) (*defangv1.ListDeploymentsResponse, error) {
-	return &defangv1.ListDeploymentsResponse{
-		Deployments: []*defangv1.Deployment{
-			{
-				Id:                "a1b2c3",
-				Project:           "test",
-				Provider:          defangv1.Provider_AWS,
-				ProviderAccountId: "1234567890",
-				Region:            "us-test-2",
-				Timestamp:         timestamppb.Now(),
-			},
-		},
-	}, nil
 }
 
 func (m MockFabricClient) CreateUploadURL(ctx context.Context, req *defangv1.UploadURLRequest) (*defangv1.UploadURLResponse, error) {
