@@ -2,19 +2,22 @@ package cli
 
 import (
 	"context"
-	"sort"
+	"errors"
+	"math"
+	"os"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
+	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
 type DeploymentLineItem struct {
 	AccountId   string
+	DeployedAt  string // no longer populated (project.pb has no timestamp); kept for output schema compatibility
 	Deployment  string
-	DeployedAt  string
 	ProjectName string
 	Stack       string
 	Provider    string
@@ -23,67 +26,117 @@ type DeploymentLineItem struct {
 }
 
 type ListDeploymentsParams struct {
-	ListType    defangv1.DeploymentType
 	ProjectName string
 	StackName   string
+	Stacks      []stacks.ListItem // the stacks to inspect, typically from the local .defang directory
 	Limit       uint32
 }
 
-func DeploymentsList(ctx context.Context, client client.FabricClient, params ListDeploymentsParams) error {
-	response, err := client.ListDeployments(ctx, &defangv1.ListDeploymentsRequest{
-		Type:    params.ListType,
-		Project: params.ProjectName,
-		Stack:   params.StackName,
-		Limit:   params.Limit,
-	})
-	if err != nil {
-		return err
-	}
-
-	numDeployments := len(response.Deployments)
+// DeploymentsList prints the latest deployment of each known stack, as recorded in
+// the project.pb file in the cloud storage of the stack's own cloud account.
+func DeploymentsList(ctx context.Context, fabric client.FabricClient, params ListDeploymentsParams) error {
+	deployments := getDeployments(ctx, fabric, params)
+	numDeployments := len(deployments)
 	if numDeployments == 0 {
-		var active string
-		if params.ListType == defangv1.DeploymentType_DEPLOYMENT_TYPE_ACTIVE {
-			active = " active"
-		}
-		var err error
 		if params.ProjectName == "" {
-			_, err = term.Warnf("No%s deployments found; use --workspace to specify a different workspace", active)
-		} else {
-			_, err = term.Warnf("No%s deployments found for project %q; use --workspace to specify a different workspace", active, params.ProjectName)
+			_, err := term.Warn("No deployments found")
+			return err
 		}
+		_, err := term.Warnf("No deployments found for project %q", params.ProjectName)
 		return err
 	}
+	if params.Limit > 0 {
+		deployments = deployments[:min(numDeployments, int(min(params.Limit, math.MaxInt32)))]
+	}
+	return printDeployments(deployments)
+}
 
-	// map to Deployment struct
-	deployments := make([]DeploymentLineItem, numDeployments)
-	for i, d := range response.Deployments {
-		deployedAt := d.Timestamp.AsTime().Local().Format(time.RFC3339)
-		recipeName := d.Recipe.GetName()
+func getDeployments(ctx context.Context, fabric client.FabricClient, params ListDeploymentsParams) []DeploymentLineItem {
+	var deployments []DeploymentLineItem
+	for _, item := range params.Stacks {
+		if params.StackName != "" && item.Name != params.StackName {
+			continue
+		}
+		var provider client.Provider
+		err := withStackEnv(item.Name, func() (err error) {
+			provider, err = newProviderForDeployments(ctx, item.Provider, fabric, item.Name)
+			return err
+		})
+		if err != nil {
+			term.Warnf("Skipping stack %q: %v", item.Name, err)
+			continue
+		}
+		projectName := params.ProjectName
+		var update *defangv1.ProjectUpdate
+		// Each stack must be read with its own cloud account/region settings
+		err = withStackEnv(item.Name, func() (err error) {
+			update, err = provider.GetProjectUpdate(ctx, projectName)
+			return err
+		})
+		if errors.Is(err, client.ErrNotExist) {
+			continue // not deployed
+		}
+		if err != nil {
+			// Per the plan: warn and skip (e.g. missing credentials for that cloud) instead of failing the whole list
+			term.Warnf("Skipping stack %q (%s): could not read deployment: %v", item.Name, item.Provider, err)
+			continue
+		}
+		recipeName := update.GetRecipe().GetName()
 		if recipeName == "" {
-			recipeName = d.Mode.String() // legacy fallback
+			recipeName = update.Mode.String() // legacy fallback
 		}
-		deployments[i] = DeploymentLineItem{
-			AccountId:   d.ProviderAccountId,
-			DeployedAt:  deployedAt,
-			Deployment:  d.Id,
-			ProjectName: d.Project,
-			Stack:       d.Stack,
-			Provider:    strings.ToLower(d.Provider.String()),
-			Region:      d.Region,
+		deployments = append(deployments, DeploymentLineItem{
+			AccountId:   item.Account,
+			Deployment:  update.Etag,
+			ProjectName: projectName,
+			Stack:       item.Name,
+			Provider:    strings.ToLower(item.Provider.String()),
+			Region:      item.Region,
 			Mode:        recipeName,
-		}
+		})
 	}
+	return deployments
+}
 
-	// sort by project name, provider, account id, and region
-	sortKeys := make([]string, numDeployments)
-	for i, d := range deployments {
-		// TODO: allow user to specify sort order
-		sortKeys[i] = strings.Join([]string{d.ProjectName, d.Stack, d.Provider, d.AccountId, d.Region}, "|")
-	}
-	sort.SliceStable(sortKeys, func(i, j int) bool {
-		return sortKeys[i] < sortKeys[j]
+func printDeployments(deployments []DeploymentLineItem) error {
+	slices.SortStableFunc(deployments, func(a, b DeploymentLineItem) int {
+		return strings.Compare(strings.Join([]string{a.ProjectName, a.Stack, a.Provider, a.AccountId, a.Region}, "|"),
+			strings.Join([]string{b.ProjectName, b.Stack, b.Provider, b.AccountId, b.Region}, "|"))
 	})
 
 	return term.Table(deployments, "ProjectName", "Stack", "Provider", "AccountId", "Region", "Deployment", "Mode", "DeployedAt")
+}
+
+// newProviderForDeployments is a variable so tests can stub it.
+var newProviderForDeployments = NewProvider
+
+// withStackEnv runs fn with the variables of the named local stack file (AWS_PROFILE, AWS_REGION, ...)
+// loaded into the process environment, and restores the environment afterwards.
+func withStackEnv(name string, fn func() error) error {
+	params, err := stacks.ReadInDirectory(".", name)
+	if err != nil {
+		return fn() // no local stack file; use the current environment
+	}
+	type saved struct {
+		value string
+		set   bool
+	}
+	old := map[string]saved{}
+	for key := range params.ToMap() {
+		v, ok := os.LookupEnv(key)
+		old[key] = saved{v, ok}
+	}
+	defer func() {
+		for key, o := range old {
+			if o.set {
+				os.Setenv(key, o.value)
+			} else {
+				os.Unsetenv(key)
+			}
+		}
+	}()
+	if err := stacks.LoadStackEnv(*params, true); err != nil {
+		return err
+	}
+	return fn()
 }

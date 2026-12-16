@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/AlecAivazis/survey/v2"
 	"github.com/DefangLabs/defang/src/pkg"
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
@@ -83,34 +81,25 @@ func makeComposeUpCmd() *cobra.Command {
 				return err
 			}
 
-			// Check if the project is already deployed and warn the user if they're deploying it elsewhere
-			if resp, err := global.Client.ListDeployments(ctx, &defangv1.ListDeploymentsRequest{
-				Project: project.Name,
-				Type:    defangv1.DeploymentType_DEPLOYMENT_TYPE_ACTIVE,
-				Stack:   session.Stack.Name,
-			}); err != nil {
-				term.Debugf("ListDeployments failed: %v", err)
-			} else if accountInfo, err := session.Provider.AccountInfo(ctx); err != nil {
-				term.Debugf("AccountInfo failed: %v", err)
-			} else if len(resp.Deployments) > 0 {
-				workingDir, _ := session.Loader.ProjectWorkingDir(ctx)
-				confirmed, err := confirmDeployment(workingDir, resp.Deployments, accountInfo, session.Provider.GetStackName())
-				if err != nil {
-					return err
-				}
-				if !confirmed {
-					return fmt.Errorf("deployment of project %q was canceled", project.Name)
-				}
-			} else if session.Stack.Name == "" {
-				workingDir, _ := session.Loader.ProjectWorkingDir(ctx)
-				err = promptToCreateStack(ctx, workingDir, stacks.Parameters{
-					Name:     stacks.MakeDefaultName(accountInfo.Provider, accountInfo.Region),
-					Provider: accountInfo.Provider,
-					Region:   accountInfo.Region,
-					Recipe:   session.Stack.Recipe,
-				})
-				if err != nil {
-					term.Debug("Failed to create stack:", err)
+			// Suggest creating a stack if the project has not been deployed with the default stack yet
+			if session.Stack.Name == "" {
+				if _, err := session.Provider.GetProjectUpdate(ctx, project.Name); !errors.Is(err, client.ErrNotExist) {
+					if err != nil {
+						term.Debugf("GetProjectUpdate failed: %v", err)
+					}
+				} else if accountInfo, err := session.Provider.AccountInfo(ctx); err != nil {
+					term.Debugf("AccountInfo failed: %v", err)
+				} else {
+					workingDir, _ := session.Loader.ProjectWorkingDir(ctx)
+					err = promptToCreateStack(ctx, workingDir, stacks.Parameters{
+						Name:     stacks.MakeDefaultName(accountInfo.Provider, accountInfo.Region),
+						Provider: accountInfo.Provider,
+						Region:   accountInfo.Region,
+						Recipe:   session.Stack.Recipe,
+					})
+					if err != nil {
+						term.Debug("Failed to create stack:", err)
+					}
 				}
 			}
 
@@ -242,74 +231,6 @@ func resolveTTL(ttlFlag string, flagSet bool, now time.Time) (string, error) {
 		ttl = os.Getenv("DEFANG_TTL")
 	}
 	return byoc.ParseTTL(ttl, now)
-}
-
-func confirmDeployment(targetDirectory string, existingDeployments []*defangv1.Deployment, accountInfo *client.AccountInfo, stackName string) (bool, error) {
-	samePlace := slices.ContainsFunc(existingDeployments, func(dep *defangv1.Deployment) bool {
-		if dep.Provider != accountInfo.Provider.Value() {
-			return false
-		}
-		// Old deployments may not have a region or account ID, so we check for empty values too
-		return (dep.ProviderAccountId == accountInfo.AccountID || dep.ProviderAccountId == "") && (dep.Region == accountInfo.Region || dep.Region == "") // already filtered by stack
-	})
-	if samePlace {
-		return true, nil
-	}
-	printExistingDeployments(existingDeployments)
-	if global.NonInteractive {
-		return true, nil
-	}
-	confirmed, err := confirmDeploymentToNewLocation()
-	if err != nil {
-		return false, err
-	}
-	if !confirmed {
-		return false, nil
-	}
-	if stackName == "" {
-		stackName = stacks.DefaultBeta
-		_, err := stacks.CreateInDirectory(targetDirectory, stacks.Parameters{
-			Name:     stackName,
-			Provider: accountInfo.Provider,
-			Region:   accountInfo.Region,
-			Recipe:   global.Stack.Recipe,
-		})
-		if err != nil {
-			term.Debugf("Failed to create stack %v", err)
-		} else {
-			stacks.PrintCreateMessage(stackName)
-		}
-	}
-	return true, nil
-}
-
-func printExistingDeployments(existingDeployments []*defangv1.Deployment) {
-	term.Warn("This project was previously deployed to the following locations:")
-	deploymentStrings := make([]string, 0, len(existingDeployments))
-	for _, dep := range existingDeployments {
-		var providerId client.ProviderID
-		providerId.SetValue(dep.Provider)
-		deploymentStrings = append(deploymentStrings, fmt.Sprintf(" - %v", client.AccountInfo{Provider: providerId, AccountID: dep.ProviderAccountId, Region: dep.Region}))
-	}
-	// sort and remove duplicates
-	slices.Sort(deploymentStrings)
-	deploymentStrings = slices.Compact(deploymentStrings)
-	for _, depStr := range deploymentStrings {
-		term.Println(depStr)
-	}
-}
-
-func confirmDeploymentToNewLocation() (bool, error) {
-	var confirm bool
-	if err := survey.AskOne(&survey.Confirm{
-		Message: "Are you sure you want to continue?",
-		Default: false,
-	}, &confirm, survey.WithStdio(term.DefaultTerm.Stdio())); err != nil {
-		return false, err
-	} else if !confirm {
-		return false, nil
-	}
-	return true, nil
 }
 
 func promptToCreateStack(ctx context.Context, targetDirectory string, params stacks.Parameters) error {
@@ -759,19 +680,14 @@ func handleLogsCmd(cmd *cobra.Command, args []string) error {
 
 	// Handle 'latest' deployment flag
 	if deployment == "latest" {
-		resp, err := global.Client.ListDeployments(cmd.Context(), &defangv1.ListDeploymentsRequest{
-			Project: projectName,
-			Stack:   session.Stack.Name,
-			Type:    defangv1.DeploymentType_DEPLOYMENT_TYPE_ACTIVE,
-			Limit:   1,
-		})
+		update, err := session.Provider.GetProjectUpdate(cmd.Context(), projectName)
+		if errors.Is(err, client.ErrNotExist) {
+			return errors.New("no active deployments found")
+		}
 		if err != nil {
 			return fmt.Errorf("failed to fetch latest deployment: %w", err)
 		}
-		if len(resp.Deployments) == 0 {
-			return errors.New("no active deployments found")
-		}
-		deployment = resp.Deployments[0].Id
+		deployment = update.Etag
 	}
 
 	tailOptions := cli.TailOptions{
