@@ -236,25 +236,6 @@ func TestWizardCollectParameters(t *testing.T) {
 			},
 		},
 		{
-			name: "Defang Playground provider (no region)",
-			setupMock: func(m *mockElicitationsController) {
-				m.enumResponses["provider"] = "Defang Playground"
-				m.defaultResponses["stack_name"] = "defang"
-			},
-			setupEnv:    func(t *testing.T) {},
-			cleanupEnv:  func() {},
-			expectError: false,
-			expectedResult: &Parameters{
-				Provider: client.ProviderDefang,
-				Region:   "",
-				Name:     "defang",
-			},
-			expectedCallOrder: []string{
-				"RequestEnum:provider",
-				"RequestString:stack_name",
-			},
-		},
-		{
 			name: "DigitalOcean provider",
 			setupMock: func(m *mockElicitationsController) {
 				m.enumResponses["provider"] = "DigitalOcean"
@@ -619,24 +600,6 @@ func TestWizardCollectRemainingParameters(t *testing.T) {
 			},
 		},
 		{
-			name: "Provider and name missing - Defang (no region needed)",
-			initialParams: &Parameters{
-				Region: "should-be-ignored",
-			},
-			setupMock: func(m *mockElicitationsController) {
-				m.enumResponses["provider"] = "Defang Playground"
-				m.defaultResponses["stack_name"] = "defang-playground"
-			},
-			setupEnv:    func(t *testing.T) {},
-			cleanupEnv:  func() {},
-			expectError: false,
-			expectedResult: &Parameters{
-				Provider: client.ProviderDefang,
-				Region:   "",
-				Name:     "defang-playground",
-			},
-		},
-		{
 			name: "Region and name missing - AWS",
 			initialParams: &Parameters{
 				Provider: client.ProviderAWS,
@@ -703,22 +666,6 @@ func TestWizardCollectRemainingParameters(t *testing.T) {
 				Variables: map[string]string{
 					"GCP_PROJECT_ID": "my-complete-project",
 				},
-			},
-		},
-		{
-			name: "Defang provider with name - no region needed",
-			initialParams: &Parameters{
-				Provider: client.ProviderDefang,
-				Name:     "my-defang-stack",
-			},
-			setupMock:   func(m *mockElicitationsController) {},
-			setupEnv:    func(t *testing.T) {},
-			cleanupEnv:  func() {},
-			expectError: false,
-			expectedResult: &Parameters{
-				Provider: client.ProviderDefang,
-				Region:   "",
-				Name:     "my-defang-stack",
 			},
 		},
 		{

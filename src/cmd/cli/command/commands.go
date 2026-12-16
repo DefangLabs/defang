@@ -276,8 +276,9 @@ func SetupCommands(version string) {
 	up.Hidden = true // hidden from top-level menu
 	RootCmd.AddCommand(up)
 
-	estimateCmd := makeEstimateCmd()
-	RootCmd.AddCommand(estimateCmd)
+	// TODO: revive after #2317 (BYOC estimate); see estimate.go
+	// estimateCmd := makeEstimateCmd()
+	// RootCmd.AddCommand(estimateCmd)
 
 	// Debug Command
 	debugCmd.Flags().String("etag", "", "deployment ID (ETag) of the service")
@@ -464,7 +465,7 @@ var RootCmd = &cobra.Command{
 			return nil
 		} else if when == "playground" {
 			// Only need to be logged in for Playground, ie. no explicit BYOC provider (note that stack file hasn't been loaded yet)
-			if global.Stack.Provider != client.ProviderAuto && global.Stack.Provider != client.ProviderDefang {
+			if global.Stack.Provider != client.ProviderAuto {
 				return nil
 			}
 		}

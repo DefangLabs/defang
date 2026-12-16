@@ -1,11 +1,14 @@
 package command
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
+	"github.com/DefangLabs/defang/src/pkg/session"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,7 +65,7 @@ func TestNewStackManager(t *testing.T) {
 		expectedError  string
 	}{
 		{
-			name:           "inside a directory without a project - defaults to defang provider",
+			name:           "inside a directory without a project - defaults to --provider",
 			directory:      "without-project",
 			expectedTarget: "",
 		},
@@ -87,7 +90,7 @@ func TestNewStackManager(t *testing.T) {
 			expectedTarget: "..",
 		},
 		{
-			name:           "outside a project directory - default to defang provider",
+			name:           "outside a project directory - default to --provider",
 			directory:      ".",
 			projectName:    "myproject",
 			expectedTarget: "",
@@ -140,7 +143,12 @@ func TestNewStackManager(t *testing.T) {
 	t.Cleanup(func() {
 		global.Stack.Provider = oldProvider
 	})
-	global.Stack.Provider = "defang" // avoids invoking gRPC for listing remote stacks
+	global.Stack.Provider = client.ProviderAWS // avoids invoking gRPC for listing remote stacks
+	origNewProvider := session.NewProvider
+	session.NewProvider = func(context.Context, client.ProviderID, client.FabricClient, string) (client.Provider, error) {
+		return fakeConfigProvider{}, nil
+	}
+	t.Cleanup(func() { session.NewProvider = origNewProvider })
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tempDir := t.TempDir()

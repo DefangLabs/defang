@@ -222,7 +222,10 @@ func makeStackRemoveCmd() *cobra.Command {
 			if err := stacks.LoadStackEnv(*stack, true); err != nil {
 				return fmt.Errorf("failed to load stack env: %w", err)
 			}
-			provider := newStackProvider(ctx, stack.Provider, global.Client, stack.Name)
+			provider, err := newStackProvider(ctx, stack.Provider, global.Client, stack.Name)
+			if err != nil {
+				return err
+			}
 			if !force {
 				// RemoveStack lists deployments through the provider, which needs credentials
 				if err := authenticateProvider(ctx, provider); err != nil {

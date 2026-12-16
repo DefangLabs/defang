@@ -17,16 +17,9 @@ func TestProvider(t *testing.T) {
 		wantErr  bool
 	}{
 		{
-			name:     "valid provider defang",
+			name:     "removed provider defang",
 			provider: "defang",
-			want:     ProviderDefang,
-			wantErr:  false,
-		},
-		{
-			name:     "valid provider Defang",
-			provider: "Defang",
-			want:     ProviderDefang,
-			wantErr:  false,
+			wantErr:  true,
 		},
 		{
 			name:     "invalid provider",

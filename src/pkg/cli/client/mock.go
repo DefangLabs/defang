@@ -202,10 +202,6 @@ func (m MockFabricClient) GetFabricClient() defangv1connect.FabricControllerClie
 	return defangv1connect.NewFabricControllerClient(http.DefaultClient, "localhost")
 }
 
-func (m MockFabricClient) GetPlaygroundProjectDomain(ctx context.Context) (*defangv1.GetPlaygroundProjectDomainResponse, error) {
-	return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing bearer token"))
-}
-
 func (m MockFabricClient) AgreeToS(ctx context.Context) error {
 	return nil
 }

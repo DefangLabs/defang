@@ -44,8 +44,8 @@ func (m *MockCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcC
 	return m.MockClient, nil
 }
 
-func (m *MockCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabricClient client.FabricClient, stack string) client.Provider {
-	return m.MockProvider
+func (m *MockCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabricClient client.FabricClient, stack string) (client.Provider, error) {
+	return m.MockProvider, nil
 }
 
 func (m *MockCLI) LoadProjectName(ctx context.Context, loader client.Loader) (string, error) {
@@ -92,10 +92,6 @@ func (m *MockCLI) ConfigSet(ctx context.Context, projectName string, provider cl
 	return nil
 }
 
-func (m *MockCLI) CreatePlaygroundProvider(fabric *client.GrpcClient) client.Provider {
-	return m.MockProvider
-}
-
 func (m *MockCLI) GenerateAuthURL(authPort int) string {
 	return ""
 }
@@ -110,10 +106,6 @@ func (m *MockCLI) ListConfig(ctx context.Context, provider client.Provider, proj
 
 func (m *MockCLI) LoadProject(ctx context.Context, loader client.Loader) (*compose.Project, error) {
 	return nil, nil
-}
-
-func (m *MockCLI) PrintEstimate(mode modes.Recipe, estimate *defangv1.EstimateResponse) string {
-	return ""
 }
 
 func (m *MockCLI) RunEstimate(ctx context.Context, project *compose.Project, fabric *client.GrpcClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
@@ -181,7 +173,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 			name: "load_project_name_error",
 			mockCLI: &MockCLI{
 				MockClient:           &client.GrpcClient{},
-				MockProvider:         &client.PlaygroundProvider{},
+				MockProvider:         &client.MockProvider{},
 				LoadProjectNameError: errors.New("failed to load project name"),
 			},
 
@@ -195,7 +187,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 			name: "get_services_no_services_error",
 			mockCLI: &MockCLI{
 				MockClient:       &client.GrpcClient{},
-				MockProvider:     &client.PlaygroundProvider{},
+				MockProvider:     &client.MockProvider{},
 				MockProjectName:  "test-project",
 				GetServicesError: cli.ErrNoServices{ProjectName: "test-project"},
 			},
@@ -208,7 +200,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 			name: "get_services_project_not_deployed",
 			mockCLI: &MockCLI{
 				MockClient:       &client.GrpcClient{},
-				MockProvider:     &client.PlaygroundProvider{},
+				MockProvider:     &client.MockProvider{},
 				MockProjectName:  "test-project",
 				GetServicesError: createConnectError(connect.CodeNotFound, "project test-project is not deployed in Playground"),
 			},
@@ -221,7 +213,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 			name: "get_services_generic_error",
 			mockCLI: &MockCLI{
 				MockClient:       &client.GrpcClient{},
-				MockProvider:     &client.PlaygroundProvider{},
+				MockProvider:     &client.MockProvider{},
 				MockProjectName:  "test-project",
 				GetServicesError: errors.New("generic GetServices failure"),
 			},
@@ -235,7 +227,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 			name: "successful_cli_operations_until_get_services",
 			mockCLI: &MockCLI{
 				MockClient:      &client.GrpcClient{},
-				MockProvider:    &client.PlaygroundProvider{},
+				MockProvider:    &client.MockProvider{},
 				MockProjectName: "test-project",
 				MockServices: []cli.ServiceLineItem{
 					{

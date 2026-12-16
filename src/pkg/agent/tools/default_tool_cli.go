@@ -1,19 +1,15 @@
 package tools
 
 import (
-	"bytes"
 	"context"
-	"os"
 	"strconv"
 
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
 	"github.com/DefangLabs/defang/src/pkg/login"
-	"github.com/DefangLabs/defang/src/pkg/modes"
 	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
-	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
@@ -48,12 +44,6 @@ func (DefaultToolCLI) CanIUseProvider(ctx context.Context, fabric *client.GrpcCl
 func (DefaultToolCLI) ConfigSet(ctx context.Context, projectName string, provider client.Provider, name, value string) error {
 	_, err := cli.ConfigSet(ctx, projectName, provider, name, value, cli.ConfigSetOptions{})
 	return err
-}
-
-func (DefaultToolCLI) RunEstimate(ctx context.Context, project *compose.Project, fabric *client.GrpcClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
-	// Preview carries the recipe resolved here, so serve it locally like the CLI does.
-	local := localRecipes(fabric, project)
-	return cli.RunEstimate(ctx, project, local, provider, providerId, region, mode)
 }
 
 func (DefaultToolCLI) ListConfig(ctx context.Context, provider client.Provider, projectName string) (*defangv1.Secrets, error) {
@@ -93,28 +83,11 @@ func (DefaultToolCLI) GetServices(ctx context.Context, projectName string, provi
 	return cli.GetServices(ctx, projectName, provider)
 }
 
-func (DefaultToolCLI) PrintEstimate(mode modes.Recipe, estimate *defangv1.EstimateResponse) string {
-	stdout := new(bytes.Buffer)
-	captureTerm := term.NewTerm(
-		os.Stdin,
-		stdout,
-		new(bytes.Buffer),
-	)
-
-	cli.PrintEstimate(mode, estimate, captureTerm)
-
-	return stdout.String()
-}
-
 func (DefaultToolCLI) LoadProject(ctx context.Context, loader client.Loader) (*compose.Project, error) {
 	return loader.LoadProject(ctx)
 }
 
-func (DefaultToolCLI) CreatePlaygroundProvider(fabric *client.GrpcClient) client.Provider {
-	return &client.PlaygroundProvider{FabricClient: fabric}
-}
-
-func (DefaultToolCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabric client.FabricClient, stack string) client.Provider {
+func (DefaultToolCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabric client.FabricClient, stack string) (client.Provider, error) {
 	return cli.NewProvider(ctx, providerId, fabric, stack)
 }
 

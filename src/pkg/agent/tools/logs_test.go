@@ -25,9 +25,9 @@ func (m *mockLogsCLI) Connect(context.Context, string) (*client.GrpcClient, erro
 	return &client.GrpcClient{}, nil
 }
 
-func (m *mockLogsCLI) NewProvider(context.Context, client.ProviderID, client.FabricClient, string) client.Provider {
+func (m *mockLogsCLI) NewProvider(context.Context, client.ProviderID, client.FabricClient, string) (client.Provider, error) {
 	m.callLog = append(m.callLog, "NewProvider")
-	return client.MockProvider{}
+	return client.MockProvider{}, nil
 }
 
 func (m *mockLogsCLI) LoadProjectName(context.Context, client.Loader) (string, error) {

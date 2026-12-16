@@ -25,7 +25,7 @@ func TestCollectDefangTools_OmitsMutatingToolsWhenUnsupported(t *testing.T) {
 	for _, mutating := range []string{"deploy", "destroy", "set_config", "remove_config"} {
 		assert.False(t, names[mutating], "expected %q to be omitted when elicitation is unsupported", mutating)
 	}
-	for _, readOnly := range []string{"services", "logs", "estimate", "list_configs", "current_stack"} {
+	for _, readOnly := range []string{"services", "logs", "list_configs", "current_stack"} {
 		assert.True(t, names[readOnly], "expected %q to still be offered when elicitation is unsupported", readOnly)
 	}
 }

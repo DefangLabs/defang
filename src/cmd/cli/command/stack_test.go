@@ -484,7 +484,7 @@ func TestStackRemoveCmdUsesStackRegion(t *testing.T) {
 	t.Setenv("SCW_DEFAULT_REGION", "fr-par")
 
 	var providerRegion string
-	newStackProvider = func(ctx context.Context, providerID client.ProviderID, fabricClient client.FabricClient, stack string) client.Provider {
+	newStackProvider = func(ctx context.Context, providerID client.ProviderID, fabricClient client.FabricClient, stack string) (client.Provider, error) {
 		providerRegion = os.Getenv("SCW_DEFAULT_REGION")
 		return origNewProvider(ctx, providerID, fabricClient, stack)
 	}

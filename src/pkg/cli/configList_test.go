@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
@@ -49,7 +48,7 @@ func TestConfigList(t *testing.T) {
 
 	url := strings.TrimPrefix(server.URL, "http://")
 	grpcClient := Connect(url, types.TenantUnset)
-	provider := client.PlaygroundProvider{FabricClient: grpcClient}
+	provider := fabricTestProvider{fabric: grpcClient}
 
 	t.Run("no configs", func(t *testing.T) {
 		stdout, _ := term.SetupTestTerm(t)

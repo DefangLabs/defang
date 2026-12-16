@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
@@ -74,7 +73,7 @@ func TestPrintServices(t *testing.T) {
 
 	url := strings.TrimPrefix(server.URL, "http://")
 	grpcClient := Connect(url, types.TenantUnset)
-	provider := client.PlaygroundProvider{FabricClient: grpcClient}
+	provider := fabricTestProvider{fabric: grpcClient}
 
 	t.Run("no services", func(t *testing.T) {
 		err := PrintServices(ctx, "empty", &provider)

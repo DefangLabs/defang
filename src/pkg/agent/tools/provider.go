@@ -18,7 +18,7 @@ import (
 const CreateNewStack = "Create new stack"
 
 type ProviderCreator interface {
-	NewProvider(ctx context.Context, providerId client.ProviderID, client client.FabricClient, stack string) client.Provider
+	NewProvider(ctx context.Context, providerId client.ProviderID, client client.FabricClient, stack string) (client.Provider, error)
 }
 
 type providerPreparer struct {
@@ -54,7 +54,10 @@ func (pp *providerPreparer) SetupProvider(ctx context.Context, stack *stacks.Par
 	}
 
 	term.Debug("Function invoked: cli.NewProvider")
-	provider := pp.pc.NewProvider(ctx, stack.Provider, pp.fc, stack.Name)
+	provider, err := pp.pc.NewProvider(ctx, stack.Provider, pp.fc, stack.Name)
+	if err != nil {
+		return nil, nil, err
+	}
 	if err := provider.Authenticate(ctx, pp.ec.IsSupported()); err != nil {
 		return nil, nil, fmt.Errorf("failed to authenticate with provider %q: %w", stack.Provider, err)
 	}

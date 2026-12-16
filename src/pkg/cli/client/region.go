@@ -25,7 +25,7 @@ func GetRegion(provider ProviderID) string {
 		defaultRegion = RegionDefaultDO
 	case ProviderScaleway:
 		defaultRegion = RegionDefaultScaleway
-	case ProviderDefang, ProviderAuto:
+	case ProviderAuto:
 		return ""
 	default:
 		panic("unsupported provider")
@@ -52,7 +52,7 @@ func GetRegionVarName(provider ProviderID) string {
 		return "REGION"
 	case ProviderScaleway:
 		return "SCW_DEFAULT_REGION"
-	case ProviderDefang, ProviderAuto:
+	case ProviderAuto:
 		return ""
 	default:
 		panic("unsupported provider")

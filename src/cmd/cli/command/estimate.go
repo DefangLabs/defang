@@ -1,3 +1,8 @@
+//go:build revive_estimate
+
+// Parked until the BYOC estimate lands (#2317, #2316): depends on the removed
+// PlaygroundProvider. Build with -tags revive_estimate once revived.
+
 package command
 
 import (

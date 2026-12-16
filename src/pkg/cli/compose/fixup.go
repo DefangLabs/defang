@@ -214,13 +214,6 @@ func FixupServices(ctx context.Context, provider client.Provider, project *compo
 			term.Warnf("service %q: environment variable(s) %q overridden by config", svccfg.Name, overridden)
 		}
 
-		_, scaling := svccfg.Extensions["x-defang-autoscaling"]
-		if scaling {
-			if _, ok := provider.(*client.PlaygroundProvider); ok {
-				term.Warnf("service %q: auto-scaling is not supported in the Playground; consider using BYOC (https://s.defang.io/byoc)", svccfg.Name)
-			}
-		}
-
 		// update the concrete service with the fixed up object
 		project.Services[svccfg.Name] = svccfg
 	}
@@ -266,10 +259,6 @@ func fixupLLM(svccfg *composeTypes.ServiceConfig) {
 }
 
 func fixupPostgresService(svccfg *composeTypes.ServiceConfig, provider client.Provider, upload UploadMode) error {
-	_, managedPostgres := svccfg.Extensions["x-defang-postgres"]
-	if _, ok := provider.(*client.PlaygroundProvider); ok && managedPostgres && upload != UploadModeEstimate {
-		term.Warnf("service %q: managed postgres is not supported in the Playground; consider using BYOC (https://s.defang.io/byoc)", svccfg.Name)
-	}
 	if len(svccfg.Ports) == 0 {
 		// HACK: we must have at least one host port to get a CNAME for the service
 		var port uint32 = 5432
@@ -290,10 +279,6 @@ func fixupPostgresService(svccfg *composeTypes.ServiceConfig, provider client.Pr
 }
 
 func fixupMongoService(svccfg *composeTypes.ServiceConfig, provider client.Provider, upload UploadMode) error {
-	_, managedMongo := svccfg.Extensions["x-defang-mongodb"]
-	if _, ok := provider.(*client.PlaygroundProvider); ok && managedMongo && upload != UploadModeEstimate {
-		term.Warnf("service %q: managed mongodb is not supported in the Playground; consider using BYOC (https://s.defang.io/byoc)", svccfg.Name)
-	}
 	if len(svccfg.Ports) == 0 {
 		// HACK: we must have at least one host port to get a CNAME for the service
 		var port uint32 = 27017
@@ -328,10 +313,6 @@ func fixupMongoService(svccfg *composeTypes.ServiceConfig, provider client.Provi
 }
 
 func fixupRedisService(svccfg *composeTypes.ServiceConfig, provider client.Provider, upload UploadMode) error {
-	_, managedRedis := svccfg.Extensions["x-defang-redis"]
-	if _, ok := provider.(*client.PlaygroundProvider); ok && managedRedis && upload != UploadModeEstimate {
-		term.Warnf("service %q: Managed redis is not supported in the Playground; consider using BYOC (https://s.defang.io/byoc)", svccfg.Name)
-	}
 	if len(svccfg.Ports) == 0 {
 		// HACK: we must have at least one host port to get a CNAME for the service https://redis.io/docs/latest/operate/oss_and_stack/management/config/
 		var port uint32 = 6379

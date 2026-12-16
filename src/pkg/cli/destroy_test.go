@@ -55,7 +55,7 @@ func TestDestroy(t *testing.T) {
 	ctx := t.Context()
 	url := strings.TrimPrefix(server.URL, "http://")
 	grpcClient := Connect(url, types.TenantUnset)
-	fabric := client.PlaygroundProvider{FabricClient: grpcClient}
+	fabric := fabricTestProvider{fabric: grpcClient}
 
 	resp, err := fabric.CdCommand(ctx, client.CdCommandRequest{Command: "destroy", Project: "test-project"})
 	if err != nil {

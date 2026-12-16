@@ -30,19 +30,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const DEFANG_PORTAL_HOST = "portal.defang.io"
-const SERVICE_PORTAL_URL = "https://" + DEFANG_PORTAL_HOST + "/service"
-
-func printPlaygroundPortalServiceURLs(serviceInfos []*defangv1.ServiceInfo) {
-	// We can only show services deployed to the prod1 defang SaaS environment.
-	if global.Stack.Provider == client.ProviderDefang && global.FabricAddr == client.DefaultFabricAddr {
-		term.Info("Monitor your services' status in the defang portal")
-		for _, serviceInfo := range serviceInfos {
-			term.Println("   -", SERVICE_PORTAL_URL+"/"+serviceInfo.Service.Name)
-		}
-	}
-}
-
 var logType = logs.LogTypeAll
 
 func makeComposeUpCmd() *cobra.Command {
@@ -156,8 +143,6 @@ func makeComposeUpCmd() *cobra.Command {
 			if len(deploy.Services) == 0 {
 				return errors.New("no services being deployed")
 			}
-
-			printPlaygroundPortalServiceURLs(deploy.Services)
 
 			if detach {
 				term.Info("Detached.")
@@ -355,17 +340,6 @@ func handleComposeUpErr(ctx context.Context, debugger *debug.Debugger, project *
 		printDefangHint("To start a new project, do:", "new")
 	}
 
-	playgroundProvider, isPlayground := provider.(*client.PlaygroundProvider)
-
-	if isPlayground && connect.CodeOf(originalErr) == connect.CodeResourceExhausted && strings.Contains(originalErr.Error(), "maximum number of projects") {
-		term.Error("Error:", client.PrettyError(originalErr))
-		err := handleTooManyProjectsError(ctx, playgroundProvider, originalErr)
-		if err != nil {
-			return originalErr
-		}
-		return nil
-	}
-
 	if errors.Is(originalErr, byoc.ErrLocalPulumiStopped) {
 		return originalErr
 	}
@@ -385,32 +359,6 @@ func handleComposeUpErr(ctx context.Context, debugger *debug.Debugger, project *
 		term.Debug("debugger failed:", debugErr)
 	}
 	return originalErr
-}
-
-func handleTooManyProjectsError(ctx context.Context, provider *client.PlaygroundProvider, originalErr error) error {
-	projectName, err := provider.RemoteProjectName(ctx)
-	if err != nil {
-		term.Warn("failed to get remote project name:", err)
-		return originalErr
-	}
-
-	// print the error before prompting for compose down
-	if global.NonInteractive {
-		printDefangHint("To deactivate a project, do:", "compose down --project-name "+projectName)
-		return originalErr
-	}
-
-	_, err = cli.InteractiveComposeDown(ctx, projectName, global.Client, provider)
-	if err != nil {
-		term.Warn("ComposeDown failed:", err)
-		printDefangHint("To deactivate a project, do:", "compose down --project-name "+projectName)
-		return originalErr
-	} else {
-		// TODO: actually do the "compose up" (because that's what the user intended in the first place)
-		printDefangHint("To try deployment again, do:", "compose up")
-	}
-
-	return nil
 }
 
 func handleTailAndMonitorErr(ctx context.Context, err error, debugger *debug.Debugger, debugConfig debug.DebugConfig) {
@@ -629,8 +577,8 @@ func makeComposeConfigCmd() *cobra.Command {
 				term.Warn("unable to load stack:", err, "- some information may not be up-to-date")
 				sessionx = &session.Session{
 					Loader:   newLoaderForCommand(cmd),
-					Provider: client.NewPlaygroundProvider(global.Client, stacks.DefaultBeta),
-					Stack:    &stacks.Parameters{Name: stacks.DefaultBeta, Provider: client.ProviderDefang},
+					Provider: offlineProvider{},
+					Stack:    &stacks.Parameters{Name: stacks.DefaultBeta, Provider: client.ProviderAuto},
 				}
 			}
 
