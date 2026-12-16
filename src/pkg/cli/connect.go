@@ -47,7 +47,7 @@ func ConnectWithTenant(ctx context.Context, fabricAddr string, requestedTenant t
 }
 
 // ErrNoProvider is returned when no (valid) BYOC provider was specified.
-var ErrNoProvider = errors.New("no provider specified; use --provider or --stack (see `defang stack new`)")
+var ErrNoProvider = errors.New("no provider specified; select a stack with --stack (see `defang stack new`)")
 
 func NewProvider(ctx context.Context, providerID client.ProviderID, fabricClient client.FabricClient, stack string) (client.Provider, error) {
 	var provider client.Provider

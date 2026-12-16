@@ -28,7 +28,7 @@ func cdCommand(cmd *cobra.Command, command client.CdCommand, args []string, fabr
 
 	providerID := global.Stack.Provider
 	if providerID == client.ProviderAuto {
-		return errors.New("no stack selected; select one with --stack (see `defang stack new`)")
+		return cli.ErrNoProvider
 	}
 
 	var errs []error
@@ -150,7 +150,7 @@ var cdListCmd = &cobra.Command{
 
 		providerID := global.Stack.Provider
 		if providerID == client.ProviderAuto {
-			return errors.New("no stack selected; select one with --stack (see `defang stack new`)")
+			return cli.ErrNoProvider
 		}
 		provider, err := cli.NewProvider(ctx, providerID, global.Client, "") // stack name is not needed for listing projects
 		if err != nil {
