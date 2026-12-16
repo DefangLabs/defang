@@ -20,11 +20,10 @@ func makeRecipeCmd() *cobra.Command {
 
 func makeRecipeShowCmd() *cobra.Command {
 	var recipeShowCmd = &cobra.Command{
-		Use:         "show [RECIPE_NAME]",
-		Aliases:     []string{"get", "describe", "desc"},
-		Annotations: authNeededAlways,
-		Args:        cobra.ExactArgs(1),
-		Short:       "Show details of a recipe in the current workspace",
+		Use:     "show [RECIPE_NAME]",
+		Aliases: []string{"get", "describe", "desc"},
+		Args:    cobra.ExactArgs(1),
+		Short:   "Show details of a recipe in the current workspace",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			return cli.RecipeShow(ctx, global.Client, args[0])
@@ -35,11 +34,10 @@ func makeRecipeShowCmd() *cobra.Command {
 
 func makeRecipeListCmd() *cobra.Command {
 	var recipeListCmd = &cobra.Command{
-		Use:         "list",
-		Aliases:     []string{"ls"},
-		Annotations: authNeededAlways,
-		Args:        cobra.NoArgs,
-		Short:       "List recipes in the current workspace",
+		Use:     "list",
+		Aliases: []string{"ls"},
+		Args:    cobra.NoArgs,
+		Short:   "List recipes in the current workspace",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			return cli.RecipeList(ctx, global.Client)
