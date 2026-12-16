@@ -88,9 +88,9 @@ func TestStackListCmd(t *testing.T) {
 					Recipe:   modes.RecipeBalanced,
 				},
 			},
-			expectOutput: "NAME        DEFAULT  PROVIDER  REGION       ACCOUNT  MODE        DEPLOYEDAT\n" +
-				"teststack1           aws       us-test-2             AFFORDABLE    \n" +
-				"teststack2           gcp       us-central1           BALANCED      \n",
+			expectOutput: "NAME        PROVIDER  REGION       ACCOUNT  MODE\n" +
+				"teststack1  aws       us-test-2             AFFORDABLE  \n" +
+				"teststack2  gcp       us-central1           BALANCED    \n",
 		},
 	}
 	for _, tt := range tests {
@@ -164,6 +164,7 @@ func TestStackNewCmd(t *testing.T) {
 				Recipe:   modes.RecipeAffordable,
 			},
 			existingStack: "existingstack",
+			expectErr:     "already exists",
 		},
 		{
 			name:        "stack already exists; interactive mode should error",
