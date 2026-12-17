@@ -5,7 +5,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/login"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/track"
-	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/spf13/cobra"
 )
 
@@ -14,8 +13,6 @@ var loginCmd = &cobra.Command{
 	Args:  cobra.NoArgs,
 	Short: "Authenticate to Defang",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		trainingOptOut, _ := cmd.Flags().GetBool("training-opt-out")
-
 		if global.NonInteractive {
 			if err := login.NonInteractiveGitHubLogin(cmd.Context(), global.Client, global.FabricAddr); err != nil {
 				return err
@@ -28,16 +25,9 @@ var loginCmd = &cobra.Command{
 
 			printActiveWorkspace(cmd)
 
-			printDefangHint("To generate a sample service, do:", "generate")
+			printDefangHint("To create a new project from a sample, do:", "new")
 		}
 
-		if trainingOptOut {
-			req := &defangv1.SetOptionsRequest{TrainingOptOut: trainingOptOut}
-			if err := global.Client.SetOptions(cmd.Context(), req); err != nil {
-				return err
-			}
-			term.Info("Options updated successfully")
-		}
 		return nil
 	},
 }

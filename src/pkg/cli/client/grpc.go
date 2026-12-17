@@ -91,10 +91,6 @@ func (g GrpcClient) ListDeployments(ctx context.Context, req *defangv1.ListDeplo
 	return getMsg(g.client.ListDeployments(ctx, connect.NewRequest(req)))
 }
 
-func (g GrpcClient) GenerateFiles(ctx context.Context, req *defangv1.GenerateFilesRequest) (*defangv1.GenerateFilesResponse, error) {
-	return getMsg(g.client.GenerateFiles(ctx, connect.NewRequest(req)))
-}
-
 func (g GrpcClient) WhoAmI(ctx context.Context) (*defangv1.WhoAmIResponse, error) {
 	return getMsg(g.client.WhoAmI(ctx, &connect.Request[emptypb.Empty]{}))
 }
@@ -117,10 +113,6 @@ func (g GrpcClient) AgreeToS(ctx context.Context) error {
 	return err
 }
 
-func (g GrpcClient) Debug(ctx context.Context, req *defangv1.DebugRequest) (*defangv1.DebugResponse, error) {
-	return getMsg(g.client.Debug(ctx, connect.NewRequest(req)))
-}
-
 // Track sends the event directly to Segment (it used to go through Fabric).
 func (g GrpcClient) Track(event string, properties ...Property) error {
 	return g.segment.Track(event, properties...)
@@ -135,21 +127,12 @@ func (g GrpcClient) CanIUse(ctx context.Context, req *defangv1.CanIUseRequest) (
 	return getMsg(g.client.CanIUse(ctx, connect.NewRequest(req)))
 }
 
-func (g GrpcClient) SetOptions(ctx context.Context, req *defangv1.SetOptionsRequest) error {
-	_, err := g.client.SetOptions(ctx, connect.NewRequest(req))
-	return err
-}
-
 func (g GrpcClient) Estimate(ctx context.Context, req *defangv1.EstimateRequest) (*defangv1.EstimateResponse, error) {
 	return getMsg(g.client.Estimate(ctx, connect.NewRequest(req)))
 }
 
 func (g GrpcClient) Preview(ctx context.Context, req *defangv1.PreviewRequest) (*defangv1.PreviewResponse, error) {
 	return getMsg(g.client.Preview(ctx, connect.NewRequest(req)))
-}
-
-func (g GrpcClient) GenerateCompose(ctx context.Context, req *defangv1.GenerateComposeRequest) (*defangv1.GenerateComposeResponse, error) {
-	return getMsg(g.client.GenerateCompose(ctx, connect.NewRequest(req)))
 }
 
 func (g GrpcClient) PutRecipe(ctx context.Context, req *defangv1.PutRecipeRequest) error {

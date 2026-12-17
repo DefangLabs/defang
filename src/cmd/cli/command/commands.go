@@ -11,7 +11,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg"
-	"github.com/DefangLabs/defang/src/pkg/agent"
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/client/byoc"
@@ -22,7 +21,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/github"
 	"github.com/DefangLabs/defang/src/pkg/login"
 	"github.com/DefangLabs/defang/src/pkg/mcp"
-	"github.com/DefangLabs/defang/src/pkg/migrate"
 	"github.com/DefangLabs/defang/src/pkg/scope"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
@@ -214,7 +212,6 @@ func SetupCommands(version string) {
 	RootCmd.AddCommand(tokenCmd)
 
 	// Login Command
-	loginCmd.Flags().Bool("training-opt-out", false, "Opt out of ML training (Pro users only)")
 	// loginCmd.Flags().Bool("skip-prompt", false, "skip the login prompt if already logged in"); TODO: Implement this
 	RootCmd.AddCommand(loginCmd)
 
@@ -227,13 +224,7 @@ func SetupCommands(version string) {
 	// Logout Command
 	RootCmd.AddCommand(logoutCmd)
 
-	// Generate Command
-	generateCmd.Flags().StringVar(&global.ModelID, "model", global.ModelID, "LLM model to use for generating the code (Pro users only)")
-	RootCmd.AddCommand(generateCmd)
-
 	// Init command
-	sourcePlatform := migrate.SourcePlatformUnspecified
-	initCmd.PersistentFlags().Var(&sourcePlatform, "from", fmt.Sprintf(`the platform from which to migrate the project; one of %v`, migrate.AllSourcePlatforms))
 	RootCmd.AddCommand(initCmd)
 
 	// Get Services Command
@@ -279,15 +270,6 @@ func SetupCommands(version string) {
 	// TODO: revive after #2317 (BYOC estimate); see estimate.go
 	// estimateCmd := makeEstimateCmd()
 	// RootCmd.AddCommand(estimateCmd)
-
-	// Debug Command
-	debugCmd.Flags().String("etag", "", "deployment ID (ETag) of the service")
-	debugCmd.Flags().MarkHidden("etag")
-	debugCmd.Flags().String("deployment", "", "deployment ID of the service")
-	debugCmd.Flags().String("since", "", "start time for logs; duration or timestamp (unix or RFC3339)")
-	debugCmd.Flags().String("until", "", "end time for logs; duration or timestamp (unix or RFC3339)")
-	debugCmd.Flags().StringVar(&global.ModelID, "model", global.ModelID, "LLM model to use for debugging (Pro users only)")
-	RootCmd.AddCommand(debugCmd)
 
 	// Tail Command
 	tailCmd := makeTailCmd()
@@ -471,24 +453,7 @@ var RootCmd = &cobra.Command{
 		return err
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if global.NonInteractive {
-			return cmd.Help()
-		}
-
-		ctx := cmd.Context()
-		var err error
-		global.Client, err = login.InteractiveRequireLoginAndToS(ctx, global.Client, global.FabricAddr)
-		global.Client = withLocalRecipes(global.Client)
-		if err != nil {
-			return err
-		}
-
-		prompt := "Welcome to Defang. I can help you deploy your project to the cloud."
-		ag, err := agent.New(ctx, global.FabricAddr, &global.Stack)
-		if err != nil {
-			return err
-		}
-		return ag.StartWithUserPrompt(ctx, prompt)
+		return cmd.Help()
 	},
 }
 

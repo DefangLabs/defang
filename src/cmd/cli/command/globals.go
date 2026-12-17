@@ -72,7 +72,6 @@ type GlobalConfig struct {
 	HasTty          bool
 	HideUpdate      bool
 	Json            bool
-	ModelID         string // only for debug/generate; Pro users
 	NonInteractive  bool
 	Stack           stacks.Parameters
 	TenantSelection types.TenantNameOrID // workspace
