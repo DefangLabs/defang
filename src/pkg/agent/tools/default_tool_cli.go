@@ -14,16 +14,17 @@ import (
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
-// localRecipes wraps fabric so recipes are read from the .defang directory that
+// localBackend wraps fabric so recipes are read from the .defang directory that
 // belongs to the project being deployed or estimated (the nearest one at or above
-// the project's working directory), not from the process working directory.
-func localRecipes(fabric client.FabricClient, project *compose.Project) client.FabricClient {
-	return client.NewLocalRecipes(fabric, func() string {
+// the project's working directory), not from the process working directory, and
+// so no *.defang.app subdomain is delegated.
+func localBackend(fabric client.FabricClient, project *compose.Project) client.FabricClient {
+	return client.NewLocalDomains(client.NewLocalRecipes(fabric, func() string {
 		if project != nil && project.WorkingDir != "" {
 			return recipes.FindDir(project.WorkingDir)
 		}
 		return recipes.FindDir(".")
-	})
+	}))
 }
 
 type StackConfig struct {
@@ -58,7 +59,7 @@ func (DefaultToolCLI) Connect(ctx context.Context, fabricAddr string) (*client.G
 
 func (DefaultToolCLI) ComposeUp(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
 	// The agent connects on its own, so serve recipes locally here as the CLI does.
-	local := localRecipes(fabric, params.Project)
+	local := localBackend(fabric, params.Project)
 	return cli.ComposeUp(ctx, local, provider, stack, params)
 }
 
@@ -67,7 +68,8 @@ func (DefaultToolCLI) Tail(ctx context.Context, provider client.Provider, projec
 }
 
 func (DefaultToolCLI) ComposeDown(ctx context.Context, projectName string, fabric *client.GrpcClient, provider client.Provider) (string, error) {
-	return cli.ComposeDown(ctx, projectName, fabric, provider)
+	// Destroying must not try to delete a delegated subdomain from the backend either.
+	return cli.ComposeDown(ctx, projectName, localBackend(fabric, nil), provider)
 }
 
 func (DefaultToolCLI) LoadProjectName(ctx context.Context, loader client.Loader) (string, error) {
