@@ -2,6 +2,8 @@
 # Backup and deletion-protection keys are deliberately omitted: an omitted key means "no opinion",
 # so the providers leave those settings alone on update and never revert what a user configured
 # in the cloud console. Only high_availability states an opinion (on) for them.
+# Exception: the Azure Postgres deletion lock is only registered while deletion-protection is true,
+# so switching from high_availability to this recipe removes that lock (tracked in pulumi-defang).
 config:
   defang-aws:log-retention-days: 1
   defang-aws:allow-burstable: true
