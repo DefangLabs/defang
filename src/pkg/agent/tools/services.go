@@ -50,7 +50,7 @@ func HandleServicesTool(ctx context.Context, params ServicesParams, cli CLIInter
 	jsonData, jsonErr := json.Marshal(serviceResponse)
 	if jsonErr == nil {
 		term.Debugf("Successfully loaded services with count: %d", len(serviceResponse))
-		return string(jsonData) + "\nIf you would like to see more details about your deployed projects, please visit the Defang portal at https://portal.defang.io/projects", nil
+		return string(jsonData), nil
 	}
 
 	// Return the data in a structured format
