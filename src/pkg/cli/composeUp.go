@@ -201,10 +201,7 @@ func ComposeUp(ctx context.Context, fabric client.FabricClient, provider client.
 			}
 		}
 
-		statesUrl, eventsUrl, err = GetStatesAndEventsUploadUrls(ctx, project.Name, provider, fabric)
-		if err != nil {
-			return nil, project, err
-		}
+		statesUrl, eventsUrl = GetStatesAndEventsUploadUrls()
 		deployRequest.StatesUrl = statesUrl
 		deployRequest.EventsUrl = eventsUrl
 
