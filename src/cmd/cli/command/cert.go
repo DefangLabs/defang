@@ -27,7 +27,7 @@ var certGenerateCmd = &cobra.Command{
 			return err
 		}
 
-		if err := cli.GenerateLetsEncryptCert(ctx, project, global.Client, session.Provider); err != nil {
+		if err := cli.GenerateLetsEncryptCert(ctx, project, session.Provider); err != nil {
 			return err
 		}
 		return nil

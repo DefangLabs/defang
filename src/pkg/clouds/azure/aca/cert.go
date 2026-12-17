@@ -207,7 +207,7 @@ func (t *certTarget) pendingRecords(ctx context.Context, hostname string, resolv
 // Each ARM step is idempotent: re-running after a partial failure picks up
 // where it left off. resolverAt is used by steps 2 and 4 to chase the DNS chain
 // — pass dns.DirectResolverAt to query authoritative servers directly (CD task)
-// or dns.NewFabricResolverAt(client) to route through Fabric (CLI).
+// (the CLI does the same).
 //
 // Steps 3 and 6 read-modify-write the ContainerApp's CustomDomains array via
 // ARM's JSON Merge Patch, which replaces the array wholesale. A service can

@@ -139,11 +139,6 @@ func (g GrpcClient) CheckLoginAndToS(ctx context.Context) error {
 	return err
 }
 
-func (g GrpcClient) VerifyDNSSetup(ctx context.Context, req *defangv1.VerifyDNSSetupRequest) error {
-	_, err := g.client.VerifyDNSSetup(ctx, connect.NewRequest(req))
-	return err
-}
-
 func (g GrpcClient) CanIUse(ctx context.Context, req *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error) {
 	return getMsg(g.client.CanIUse(ctx, connect.NewRequest(req)))
 }
@@ -163,22 +158,6 @@ func (g GrpcClient) Preview(ctx context.Context, req *defangv1.PreviewRequest) (
 
 func (g GrpcClient) GenerateCompose(ctx context.Context, req *defangv1.GenerateComposeRequest) (*defangv1.GenerateComposeResponse, error) {
 	return getMsg(g.client.GenerateCompose(ctx, connect.NewRequest(req)))
-}
-
-func (g GrpcClient) ResolveIPAddr(ctx context.Context, req *defangv1.ResolveIPAddrRequest) (*defangv1.ResolveIPAddrResponse, error) {
-	return getMsg(g.client.ResolveIPAddr(ctx, connect.NewRequest(req)))
-}
-
-func (g GrpcClient) ResolveCNAME(ctx context.Context, req *defangv1.ResolveCNAMERequest) (*defangv1.ResolveCNAMEResponse, error) {
-	return getMsg(g.client.ResolveCNAME(ctx, connect.NewRequest(req)))
-}
-
-func (g GrpcClient) ResolveNS(ctx context.Context, req *defangv1.ResolveNSRequest) (*defangv1.ResolveNSResponse, error) {
-	return getMsg(g.client.ResolveNS(ctx, connect.NewRequest(req)))
-}
-
-func (g GrpcClient) ResolveTXT(ctx context.Context, req *defangv1.ResolveTXTRequest) (*defangv1.ResolveTXTResponse, error) {
-	return getMsg(g.client.ResolveTXT(ctx, connect.NewRequest(req)))
 }
 
 func (g GrpcClient) PutRecipe(ctx context.Context, req *defangv1.PutRecipeRequest) error {

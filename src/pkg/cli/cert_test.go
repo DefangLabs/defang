@@ -325,23 +325,25 @@ func (m *mockCertProvider) GetServices(ctx context.Context, req *defangv1.GetSer
 	return m.services, m.err
 }
 
-type mockCertFabricClient struct {
-	client.MockFabricClient
-	mu             sync.Mutex
-	verifyDNSCalls int
-}
-
-func (m *mockCertFabricClient) VerifyDNSSetup(ctx context.Context, req *defangv1.VerifyDNSSetupRequest) error {
-	m.mu.Lock()
-	m.verifyDNSCalls++
-	m.mu.Unlock()
-	return nil // DNS verified successfully
-}
-
-func (m *mockCertFabricClient) calls() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.verifyDNSCalls
+// stubDNSReady replaces the recursive DNS check for the duration of the test.
+// ready decides the result per domain (nil means always ready); calls returns the number of checks made.
+func stubDNSReady(t *testing.T, ready func(domain string) bool) (calls func() int) {
+	t.Helper()
+	var mu sync.Mutex
+	var n int
+	orig := checkDNSReady
+	t.Cleanup(func() { checkDNSReady = orig })
+	checkDNSReady = func(_ context.Context, domain string, _ []string, _ func(string) dns.Resolver) bool {
+		mu.Lock()
+		n++
+		mu.Unlock()
+		return ready == nil || ready(domain)
+	}
+	return func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return n
+	}
 }
 
 // mockCertIssuerProvider extends mockCertProvider with the CertIssuer
@@ -405,7 +407,7 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 			services: &defangv1.GetServicesResponse{Services: nil},
 		}
 		project := &compose.Project{Name: "test"}
-		err := GenerateLetsEncryptCert(t.Context(), project, nil, provider)
+		err := GenerateLetsEncryptCert(t.Context(), project, provider)
 		if err == nil {
 			t.Fatal("expected error for empty services")
 		}
@@ -419,7 +421,7 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 			err: errors.New("provider error"),
 		}
 		project := &compose.Project{Name: "test"}
-		err := GenerateLetsEncryptCert(t.Context(), project, nil, provider)
+		err := GenerateLetsEncryptCert(t.Context(), project, provider)
 		if err == nil || err.Error() != "provider error" {
 			t.Errorf("expected provider error, got: %v", err)
 		}
@@ -444,7 +446,7 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 			},
 		}
 		// Should not error and should log "no domainname found" (cnt == 0)
-		err := GenerateLetsEncryptCert(t.Context(), project, nil, provider)
+		err := GenerateLetsEncryptCert(t.Context(), project, provider)
 		if err != nil {
 			t.Errorf("expected no error, got: %v", err)
 		}
@@ -466,14 +468,14 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 			Name:     "test",
 			Services: compose.Services{},
 		}
-		err := GenerateLetsEncryptCert(t.Context(), project, nil, provider)
+		err := GenerateLetsEncryptCert(t.Context(), project, provider)
 		if err != nil {
 			t.Errorf("expected no error, got: %v", err)
 		}
 	})
 
 	t.Run("calls ACME workflow for UseAcmeCert service", func(t *testing.T) {
-		fabricClient := &mockCertFabricClient{}
+		dnsCalls := stubDNSReady(t, nil)
 		provider := &mockCertProvider{
 			services: &defangv1.GetServicesResponse{
 				Services: []*defangv1.ServiceInfo{
@@ -506,23 +508,23 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 		// the preflight RPC actually ran (i.e. we reached the ACME path).
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 		defer cancel()
-		err := GenerateLetsEncryptCert(ctx, project, fabricClient, provider)
+		err := GenerateLetsEncryptCert(ctx, project, provider)
 		if err == nil {
 			t.Error("expected deadline-related error from the short ctx, got nil")
 		} else if !strings.Contains(err.Error(), "example.com") {
 			t.Errorf("error should name the failing domain, got: %v", err)
 		}
-		if fabricClient.calls() == 0 {
-			t.Error("expected VerifyDNSSetup to be called (ACME path was reached)")
+		if dnsCalls() == 0 {
+			t.Error("expected the DNS check to be called (ACME path was reached)")
 		}
 	})
 
 	// CertIssuer dispatch: when the provider implements CertIssuer, the legacy
-	// fabric/ACME path (VerifyDNSSetup + generateCert) is bypassed entirely and
+	// fabric/ACME path (the DNS check + generateCert) is bypassed entirely and
 	// IssueCert is invoked once per domain (the service domainname plus any
 	// default-network aliases).
 	t.Run("dispatches to CertIssuer when provider implements it", func(t *testing.T) {
-		fabricClient := &mockCertFabricClient{}
+		dnsCalls := stubDNSReady(t, nil)
 		provider := &mockCertIssuerProvider{
 			mockCertProvider: mockCertProvider{
 				services: &defangv1.GetServicesResponse{
@@ -548,7 +550,7 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 				},
 			},
 		}
-		err := GenerateLetsEncryptCert(t.Context(), project, fabricClient, provider)
+		err := GenerateLetsEncryptCert(t.Context(), project, provider)
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
@@ -559,9 +561,9 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 			t.Errorf("IssueCert calls = %v, want %v (any order)", got, want)
 		}
 		// Issuer path is short-circuited — the ACME codepath (which calls
-		// VerifyDNSSetup) must not run.
-		if fabricClient.calls() != 0 {
-			t.Errorf("VerifyDNSSetup should not be called when CertIssuer is used (got %d calls)", fabricClient.calls())
+		// the DNS check) must not run.
+		if dnsCalls() != 0 {
+			t.Errorf("the DNS check should not be called when CertIssuer is used (got %d calls)", dnsCalls())
 		}
 	})
 
@@ -589,7 +591,7 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 				"web": {Name: "web", DomainName: "example.com"},
 			},
 		}
-		err := GenerateLetsEncryptCert(t.Context(), project, &mockCertFabricClient{}, provider)
+		err := GenerateLetsEncryptCert(t.Context(), project, provider)
 		if err == nil {
 			t.Fatal("expected error when IssueCert fails")
 		}
@@ -602,36 +604,15 @@ func TestGenerateLetsEncryptCert(t *testing.T) {
 	})
 }
 
-// preflightFabricClient lets a test program responses per-domain so we can
-// drive the preflight-bucketing logic without touching the network.
-type preflightFabricClient struct {
-	client.MockFabricClient
-	mu        sync.Mutex
-	responses map[string]error // domain -> err returned from VerifyDNSSetup
-	calls     []string         // captured domains, in call order
-}
-
-func (m *preflightFabricClient) VerifyDNSSetup(_ context.Context, req *defangv1.VerifyDNSSetupRequest) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.calls = append(m.calls, req.Domain)
-	if err, ok := m.responses[req.Domain]; ok {
-		return err
-	}
-	return nil
-}
-
 func TestPreflightDNS(t *testing.T) {
 	jobs := []domainJob{
 		{serviceName: "web", domain: "ok.example.com", targets: []string{"def-abc"}},
 		{serviceName: "web", domain: "bad.example.com", targets: []string{"def-abc"}},
 		{serviceName: "api", domain: "also-ok.example.com", targets: []string{"def-xyz"}},
 	}
-	fab := &preflightFabricClient{responses: map[string]error{
-		"bad.example.com": errors.New("not ready"),
-	}}
+	calls := stubDNSReady(t, func(domain string) bool { return domain != "bad.example.com" })
 
-	verified := preflightDNS(t.Context(), jobs, fab)
+	verified := preflightDNS(t.Context(), jobs)
 
 	if !verified["ok.example.com"] || !verified["also-ok.example.com"] {
 		t.Errorf("expected ok and also-ok to be verified, got %v", verified)
@@ -639,8 +620,8 @@ func TestPreflightDNS(t *testing.T) {
 	if verified["bad.example.com"] {
 		t.Errorf("expected bad to not be verified, got %v", verified)
 	}
-	if got, want := len(fab.calls), len(jobs); got != want {
-		t.Errorf("VerifyDNSSetup calls = %d, want %d (once per job)", got, want)
+	if got, want := calls(), len(jobs); got != want {
+		t.Errorf("DNS checks = %d, want %d (once per job)", got, want)
 	}
 }
 
@@ -761,7 +742,7 @@ func TestRunIssuerJobs_ParallelMultipleDomains(t *testing.T) {
 			"admin": {Name: "admin", DomainName: "c.example.com"},
 		},
 	}
-	if err := GenerateLetsEncryptCert(t.Context(), project, &mockCertFabricClient{}, provider); err != nil {
+	if err := GenerateLetsEncryptCert(t.Context(), project, provider); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
 	want := []string{
@@ -807,7 +788,7 @@ func TestRunIssuerJobs_PreflightsBeforeIssuing(t *testing.T) {
 					"api": {Name: "api", DomainName: "b.example.com"},
 				},
 			}
-			if err := GenerateLetsEncryptCert(t.Context(), project, &mockCertFabricClient{}, provider); err != nil {
+			if err := GenerateLetsEncryptCert(t.Context(), project, provider); err != nil {
 				t.Fatalf("unexpected err: %v", err)
 			}
 			events := provider.orderedEvents()
@@ -847,7 +828,7 @@ func TestRunIssuerJobs_PrefixesIssuerOutput(t *testing.T) {
 		Name:     "one",
 		Services: compose.Services{"web": {Name: "web", DomainName: "a.example.com"}},
 	}
-	if err := GenerateLetsEncryptCert(t.Context(), project, &mockCertFabricClient{}, provider); err != nil {
+	if err := GenerateLetsEncryptCert(t.Context(), project, provider); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
 	got := stripANSI(stdout.String())
