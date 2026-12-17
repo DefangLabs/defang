@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -31,11 +30,7 @@ func CdCommand(ctx context.Context, projectName string, provider client.Provider
 
 	var statesUrl, eventsUrl string
 	if command != client.CdCommandList { // Do not need upload URLs for List
-		var err error
-		statesUrl, eventsUrl, err = GetStatesAndEventsUploadUrls(ctx, projectName, provider, fabric)
-		if err != nil {
-			return "", err
-		}
+		statesUrl, eventsUrl = GetStatesAndEventsUploadUrls()
 	}
 
 	cd, err := provider.CdCommand(ctx, client.CdCommandRequest{Project: projectName, Command: command, StatesUrl: statesUrl, EventsUrl: eventsUrl})
@@ -165,32 +160,8 @@ func CdListFromStorage(ctx context.Context, provider client.Provider, allRegions
 	return term.Table(stacks, "Project", "Stack", "Workspace", "CdRegion")
 }
 
-func GetStatesAndEventsUploadUrls(ctx context.Context, projectName string, provider client.Provider, fabric client.FabricClient) (statesUrl string, eventsUrl string, err error) {
-	// Allow overriding upload URLs via environment variables
-	statesUrl, eventsUrl = os.Getenv("DEFANG_STATES_UPLOAD_URL"), os.Getenv("DEFANG_EVENTS_UPLOAD_URL")
-	suffix := pkg.RandomID()
-
-	if statesUrl == "" {
-		statesResp, err := fabric.CreateUploadURL(ctx, &defangv1.UploadURLRequest{
-			Project:  projectName,
-			Stack:    provider.GetStackName(),
-			Filename: fmt.Sprintf("states-%v.json", suffix),
-		})
-		if err != nil {
-			return "", "", fmt.Errorf("failed to create states upload URL: %w", err)
-		}
-		statesUrl = statesResp.Url
-	}
-	if eventsUrl == "" {
-		eventsResp, err := fabric.CreateUploadURL(ctx, &defangv1.UploadURLRequest{
-			Project:  projectName,
-			Stack:    provider.GetStackName(),
-			Filename: fmt.Sprintf("events-%v.json", suffix),
-		})
-		if err != nil {
-			return "", "", fmt.Errorf("failed to create events upload URL: %w", err)
-		}
-		eventsUrl = eventsResp.Url
-	}
-	return statesUrl, eventsUrl, nil
+// GetStatesAndEventsUploadUrls returns the optional upload URLs for the CD task's states and events,
+// taken from DEFANG_STATES_UPLOAD_URL and DEFANG_EVENTS_UPLOAD_URL. Both CDs skip the upload when unset.
+func GetStatesAndEventsUploadUrls() (statesUrl string, eventsUrl string) {
+	return os.Getenv("DEFANG_STATES_UPLOAD_URL"), os.Getenv("DEFANG_EVENTS_UPLOAD_URL")
 }

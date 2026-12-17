@@ -6,7 +6,6 @@ import (
 	"iter"
 	"net/http"
 	"net/url"
-	"path"
 	"sync"
 	"sync/atomic"
 
@@ -258,20 +257,6 @@ func (m MockFabricClient) ListDeployments(ctx context.Context, req *defangv1.Lis
 			},
 		},
 	}, nil
-}
-
-func (m MockFabricClient) CreateUploadURL(ctx context.Context, req *defangv1.UploadURLRequest) (*defangv1.UploadURLResponse, error) {
-	name := req.Digest
-	if req.Filename != "" {
-		name = req.Filename
-	}
-	if req.Stack != "" {
-		name = path.Join(req.Stack, name)
-	}
-	if req.Project != "" {
-		name = path.Join(req.Project, name)
-	}
-	return &defangv1.UploadURLResponse{Url: "http://mock-upload-url/" + name}, nil
 }
 
 func (m MockFabricClient) GetTenantName() types.TenantLabel {
