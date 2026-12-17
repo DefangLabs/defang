@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -21,8 +22,9 @@ func CanIUseProvider(ctx context.Context, client FabricClient, provider Provider
 	cdOverride := os.Getenv("DEFANG_CD_IMAGE")
 	pulumiOverride := os.Getenv("DEFANG_PULUMI_VERSION")
 
-	// Look up previously deployed versions to send to fabric and for client-side pinning
-	var preferCdVersion, preferPulumiVersion string
+	// Look up the previously deployed versions: the CD version is sent to fabric and used for client-side
+	// pinning; the Pulumi version is reused as is.
+	var preferCdVersion, prevPulumiVersion string
 	if projectName != "" && !allowUpgrade && (cdOverride == "" || pulumiOverride == "") {
 		if prevUpdate, err := provider.GetProjectUpdate(ctx, projectName); err != nil {
 			if !errors.Is(err, ErrNotExist) {
@@ -31,21 +33,20 @@ func CanIUseProvider(ctx context.Context, client FabricClient, provider Provider
 			// New project, no previous versions to pin to
 		} else {
 			preferCdVersion = prevUpdate.CdVersion
-			preferPulumiVersion = prevUpdate.PulumiVersion
+			prevPulumiVersion = prevUpdate.PulumiVersion
 		}
 	}
 
 	resp, err := client.CanIUse(ctx, &defangv1.CanIUseRequest{
-		CliVersion:          CliVersion,
-		Project:             projectName,
-		Provider:            info.Provider.Value(),
-		ProviderAccountId:   info.AccountID,
-		Region:              info.Region,
-		ServiceCount:        int32(serviceCount), // #nosec G115 - service count will not overflow int32
-		Stack:               provider.GetStackName(),
-		PreferCdVersion:     preferCdVersion,
-		PreferPulumiVersion: preferPulumiVersion,
-		Driver:              provider.Driver(),
+		CliVersion:        CliVersion,
+		Project:           projectName,
+		Provider:          info.Provider.Value(),
+		ProviderAccountId: info.AccountID,
+		Region:            info.Region,
+		ServiceCount:      int32(serviceCount), // #nosec G115 - service count will not overflow int32
+		Stack:             provider.GetStackName(),
+		PreferCdVersion:   preferCdVersion,
+		Driver:            provider.Driver(),
 	})
 	if err != nil {
 		return err
@@ -56,9 +57,11 @@ func CanIUseProvider(ctx context.Context, client FabricClient, provider Provider
 		forcedReason = "the previous CD image is incompatible with your CLI"
 	}
 
-	// Resolve each version: env override > client-side pinning > fabric response
+	// Resolve the CD image: env override > client-side pinning > fabric response
 	resp.CdImage = resolveVersion(cdOverride, resp.CdImage, preferCdVersion, "CD image", allowUpgrade, forcedReason)
-	resp.PulumiVersion = resolveVersion(pulumiOverride, resp.PulumiVersion, preferPulumiVersion, "Pulumi version", allowUpgrade, forcedReason)
+	// The Pulumi version is baked into the CD image and can't be customized: env override > previously
+	// deployed version. Fabric's value is ignored.
+	resp.PulumiVersion = cmp.Or(pulumiOverride, prevPulumiVersion)
 
 	provider.SetCanIUseConfig(resp)
 	return nil
