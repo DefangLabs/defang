@@ -89,7 +89,7 @@ func TestCanIUseProvider(t *testing.T) {
 		wantReqCD    string // expected CdVersion in request to fabric
 	}{
 		{
-			name:         "new project uses latest CD from fabric; Pulumi version ignored",
+			name:         "new project uses latest CD from fabric; fabric Pulumi version ignored",
 			projectName:  "myproject",
 			fabricCD:     "cd:v2",
 			fabricPulumi: "3.100",
@@ -128,6 +128,16 @@ func TestCanIUseProvider(t *testing.T) {
 			wantPulumi:   "3.50",
 		},
 		{
+			name:        "previous Pulumi version is reused; fabric's is ignored",
+			projectName: "myproject",
+			fabricCD:    "cd:v2", fabricPulumi: "3.100",
+			prevCD:     "cd:v1",
+			prevPulumi: "3.90",
+			wantCD:     "cd:v1",
+			wantPulumi: "3.90",
+			wantReqCD:  "cd:v1",
+		},
+		{
 			name:        "Pulumi env is used even without a CD override",
 			projectName: "myproject",
 			pulumiEnv:   "3.50",
@@ -156,21 +166,24 @@ func TestCanIUseProvider(t *testing.T) {
 			wantCD:      "cd:v2",
 		},
 		{
-			name:        "previous Pulumi version does not pin or reach fabric",
-			projectName: "myproject",
-			fabricCD:    "cd:v2",
-			prevCD:      "cd:v1",
-			prevPulumi:  "3.90",
-			wantCD:      "cd:v1",
-			wantReqCD:   "cd:v1",
+			name:         "allow-upgrade does not reuse the previous Pulumi version",
+			projectName:  "myproject",
+			allowUpgrade: true,
+			fabricCD:     "cd:v2",
+			prevCD:       "cd:v1",
+			prevPulumi:   "3.90",
+			wantCD:       "cd:v2",
 		},
 		{
-			name:        "CD from env: previous deployment is not looked up",
+			name:        "CD from env: previous Pulumi version still reused",
 			projectName: "myproject",
 			cdEnv:       "cd:custom",
 			fabricCD:    "cd:v2",
 			prevCD:      "cd:v1",
+			prevPulumi:  "3.90",
 			wantCD:      "cd:custom",
+			wantPulumi:  "3.90",
+			wantReqCD:   "cd:v1", // still looked up because Pulumi is reused
 		},
 		{
 			name:        "GetProjectUpdate error propagates",
