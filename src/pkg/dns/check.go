@@ -30,9 +30,12 @@ func CheckDomainDNSReady(ctx context.Context, domain string, validCNAMEs []strin
 	if resolverAt == nil {
 		resolverAt = DirectResolverAt
 	}
+	// Normalize a copy: callers may share the slice between goroutines.
+	normalized := make([]string, len(validCNAMEs))
 	for i, validCNAME := range validCNAMEs {
-		validCNAMEs[i] = Normalize(validCNAME)
+		normalized[i] = Normalize(validCNAME)
 	}
+	validCNAMEs = normalized
 	cname, err := getCNAMEInSync(ctx, domain, resolverAt)
 	Logger.Debugf("CNAME for %v is: '%v', err: %v", domain, cname, err)
 	// Ignore other types of DNS errors

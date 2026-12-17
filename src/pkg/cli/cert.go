@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg"
 	"github.com/DefangLabs/defang/src/pkg/cert"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
@@ -126,7 +125,7 @@ type domainJob struct {
 	targets     []string
 }
 
-func GenerateLetsEncryptCert(ctx context.Context, project *compose.Project, fab client.FabricClient, provider client.Provider) error {
+func GenerateLetsEncryptCert(ctx context.Context, project *compose.Project, provider client.Provider) error {
 	term.Debugf("Generating TLS cert for project %q", project.Name)
 
 	services, err := provider.GetServices(ctx, &defangv1.GetServicesRequest{Project: project.Name})
@@ -145,9 +144,9 @@ func GenerateLetsEncryptCert(ctx context.Context, project *compose.Project, fab 
 	}
 
 	if issuer != nil {
-		return runIssuerJobs(ctx, project.Name, jobs, fab, issuer)
+		return runIssuerJobs(ctx, project.Name, jobs, issuer)
 	}
-	return runACMEJobs(ctx, jobs, fab)
+	return runACMEJobs(ctx, jobs)
 }
 
 // collectDomainJobs flattens services into per-domain work items. Validation
@@ -212,9 +211,9 @@ func getDomainTargets(serviceInfo *defangv1.ServiceInfo, service compose.Service
 // time.
 // Phase 2 — parallel per-domain workers, each emitting state transitions
 // through a prefixed logger so the log stream stays readable.
-func runIssuerJobs(ctx context.Context, projectName string, jobs []domainJob, fab client.FabricClient, issuer CertIssuer) error {
+func runIssuerJobs(ctx context.Context, projectName string, jobs []domainJob, issuer CertIssuer) error {
 	pad := maxDomainLen(jobs)
-	resolverAt := dns.NewFabricResolverAt(fab)
+	resolverAt := dns.DirectResolverAt
 
 	// Phase 1: pre-flight.
 	pending := preflightIssuerDNS(ctx, projectName, jobs, issuer, resolverAt)
@@ -262,11 +261,11 @@ func runIssuerJobs(ctx context.Context, projectName string, jobs []domainJob, fa
 // so the user can configure every record in one DNS-console sitting.
 // Phase 2 — parallel per-domain workers (DNS wait, cert trigger, TLS wait)
 // emitting one prefixed status line per state transition.
-func runACMEJobs(ctx context.Context, jobs []domainJob, fab client.FabricClient) error {
+func runACMEJobs(ctx context.Context, jobs []domainJob) error {
 	pad := maxDomainLen(jobs)
 
 	// Phase 1: pre-flight.
-	verified := preflightDNS(ctx, jobs, fab)
+	verified := preflightDNS(ctx, jobs)
 	var needsSetup []domainJob
 	for _, j := range jobs {
 		if verified[j.domain] {
@@ -292,7 +291,7 @@ func runACMEJobs(ctx context.Context, jobs []domainJob, fab client.FabricClient)
 		alreadyVerified := verified[job.domain]
 		log := newDomainLogger(job.domain, pad)
 		eg.Go(func() error {
-			if err := runACMEForDomain(gctx, job, fab, log, alreadyVerified); err != nil {
+			if err := runACMEForDomain(gctx, job, log, alreadyVerified); err != nil {
 				log("failed: %v", err)
 				errMu.Lock()
 				errs = append(errs, fmt.Errorf("%v: %w", job.domain, err))
@@ -315,7 +314,7 @@ func runACMEJobs(ctx context.Context, jobs []domainJob, fab client.FabricClient)
 // (CodeFailedPrecondition) and RPC failures are both treated as "not yet
 // verified" — the per-domain worker will keep retrying and supplement with
 // local DNS checks.
-func preflightDNS(ctx context.Context, jobs []domainJob, fab client.FabricClient) map[string]bool {
+func preflightDNS(ctx context.Context, jobs []domainJob) map[string]bool {
 	verified := make(map[string]bool, len(jobs))
 	var mu sync.Mutex
 	eg, gctx := errgroup.WithContext(ctx)
@@ -323,12 +322,12 @@ func preflightDNS(ctx context.Context, jobs []domainJob, fab client.FabricClient
 	for _, j := range jobs {
 		job := j
 		eg.Go(func() error {
-			if err := fab.VerifyDNSSetup(gctx, &defangv1.VerifyDNSSetupRequest{Domain: job.domain, Targets: job.targets}); err == nil {
+			if checkDNSReady(gctx, job.domain, job.targets, dns.DirectResolverAt) {
 				mu.Lock()
 				verified[job.domain] = true
 				mu.Unlock()
 			} else {
-				term.Debugf("Pre-flight DNS verification for %v not yet ready: %v", job.domain, err)
+				term.Debugf("Pre-flight DNS verification for %v not yet ready", job.domain)
 			}
 			return nil
 		})
@@ -416,12 +415,12 @@ func printGroupedRecords(jobs []domainJob, pending map[string][]dns.RequiredReco
 // existing cert, trigger generation, wait for the cert to come online. All
 // inline progress goes through log so concurrent workers don't fight for the
 // TTY. If alreadyVerified, the DNS wait step is skipped — Phase 1 just saw it.
-func runACMEForDomain(ctx context.Context, job domainJob, fab client.FabricClient, log func(string, ...any), alreadyVerified bool) error {
-	r := dns.FabricResolver{Client: fab}
+func runACMEForDomain(ctx context.Context, job domainJob, log func(string, ...any), alreadyVerified bool) error {
+	r := dns.RootResolver{}
 	start := time.Now()
 
 	if !alreadyVerified {
-		if err := waitForDNSVerified(ctx, job.domain, job.targets, fab, log); err != nil {
+		if err := waitForDNSVerified(ctx, job.domain, job.targets); err != nil {
 			return fmt.Errorf("waiting for DNS verification: %w", err)
 		}
 		log("DNS verified")
@@ -448,46 +447,12 @@ func runACMEForDomain(ctx context.Context, job domainJob, fab client.FabricClien
 	return nil
 }
 
-// waitForDNSVerified blocks until the server-side or local DNS check confirms
-// the record is in place, or ctx expires. Quiet by design — the caller logs
-// state transitions; this function only logs the propagation caveat because
-// it materially changes user expectations (the server is happy but the local
-// DNS may still be stale).
-func waitForDNSVerified(ctx context.Context, domain string, targets []string, fab client.FabricClient, log func(string, ...any)) error {
-	serverSideVerified := false
-	serverVerifyRpcFailure := 0
-	propagationNoted := false
-
+// waitForDNSVerified blocks until the DNS check confirms the record is in
+// place, or ctx expires. Quiet by design — the caller logs state transitions.
+func waitForDNSVerified(ctx context.Context, domain string, targets []string) error {
+	// Query the authoritative servers directly, recursing from the root, to bypass stale OS/router/ISP caches.
 	verify := func() bool {
-		if !serverSideVerified {
-			err := fab.VerifyDNSSetup(ctx, &defangv1.VerifyDNSSetupRequest{Domain: domain, Targets: targets})
-			switch {
-			case err == nil:
-				serverSideVerified = true
-			case isNegativeVerify(err):
-				// Server says "not yet" — it's authoritative, so keep polling it.
-				term.Debugf("Server side DNS verification for %v negative: %v", domain, err)
-			default:
-				// Transient RPC failure: keep re-probing the server on later
-				// ticks (a recovered fabric is picked up) but, once it has been
-				// unreachable enough times, fall back to local DNS below so a
-				// server outage doesn't block issuance indefinitely.
-				serverVerifyRpcFailure++
-				term.Debugf("Server side DNS verification request for %v failed (%d): %v", domain, serverVerifyRpcFailure, err)
-			}
-		}
-		if serverSideVerified || serverVerifyRpcFailure >= 3 {
-			locallyVerified := dns.CheckDomainDNSReady(ctx, domain, targets, dns.NewFabricResolverAt(fab))
-			if serverSideVerified && !locallyVerified {
-				if !propagationNoted {
-					log("DNS verified server-side; local caches still propagating (may take a few minutes)")
-					propagationNoted = true
-				}
-				return true // server-side trust wins; cert work can proceed
-			}
-			return locallyVerified
-		}
-		return false
+		return checkDNSReady(ctx, domain, targets, dns.DirectResolverAt)
 	}
 
 	if verify() {
@@ -505,11 +470,6 @@ func waitForDNSVerified(ctx context.Context, domain string, targets []string, fa
 			}
 		}
 	}
-}
-
-func isNegativeVerify(err error) bool {
-	cerr := new(connect.Error)
-	return errors.As(err, &cerr) && cerr.Code() == connect.CodeFailedPrecondition
 }
 
 // triggerCertGen sends the HTTP GET that nudges the fabric into running the
@@ -605,3 +565,6 @@ func getWithRetries(ctx context.Context, url string, tries int, c HTTPClient) er
 	}
 	return errors.Join(errs...)
 }
+
+// checkDNSReady is a variable so tests can stub the (network-bound) recursive DNS check.
+var checkDNSReady = dns.CheckDomainDNSReady
