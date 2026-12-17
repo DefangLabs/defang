@@ -451,15 +451,6 @@ var RootCmd = &cobra.Command{
 
 		track.Tracker = global.Client // update tracker with the real client
 
-		if v, err := global.Client.GetVersions(ctx); err == nil {
-			version := cmd.Root().Version // HACK to avoid circular dependency with RootCmd
-			term.Debug("Fabric:", v.Fabric, "CLI:", version, "CLI-Min:", v.CliMin)
-			if global.HasTty && isNewer(version, v.CliMin) && !isUpgradeCommand(cmd) {
-				term.Warn("Your CLI version is outdated. Please upgrade to the latest version by running:\n\n  defang upgrade\n")
-				global.HideUpdate = true // hide the upgrade hint at the end
-			}
-		}
-
 		// Check if we are correctly logged in, but only if the command needs authorization
 		if when, ok := cmd.Annotations[authNeeded]; !ok {
 			return nil
@@ -508,10 +499,6 @@ func newLoaderForCommand(cmd *cobra.Command) *compose.Loader {
 
 func isCompletionCommand(cmd *cobra.Command) bool {
 	return cmd.Name() == cobra.ShellCompRequestCmd || (cmd.Parent() != nil && cmd.Parent().Name() == "completion")
-}
-
-func isUpgradeCommand(cmd *cobra.Command) bool {
-	return cmd.Name() == "upgrade"
 }
 
 func isWorkspaceListCommand(cmd *cobra.Command) bool {
