@@ -1,17 +1,19 @@
 # Development defaults; omitted settings use these defaults.
-# Backup and deletion-protection keys are deliberately omitted: an omitted key means "no opinion",
-# so the providers leave those settings alone on update and never revert what a user configured
-# in the cloud console. Only high_availability states an opinion (on) for them.
+# Backup and deletion-protection keys are commented out on purpose: they document the provider defaults,
+# but an omitted key means "no opinion", so the providers leave those settings alone on update and never
+# revert what a user configured in the cloud console. Only high_availability states an opinion (on) for them.
 # Exception: the Azure Postgres deletion lock is only registered while deletion-protection is true,
 # so switching from high_availability to this recipe removes that lock (tracked in pulumi-defang).
 config:
   defang-aws:log-retention-days: 1
   defang-aws:allow-burstable: true
   defang-aws:rds-node-type: "burstable"
+  # defang-aws:deletion-protection: false
   defang-aws:allow-overwrite-records: false
   defang-aws:retain-dns-on-delete: false
   defang-aws:retain-bucket-on-delete: false
   defang-aws:force-destroy-bucket: true # Empty on deletion.
+  # defang-aws:backup-retention-days: 0
   defang-aws:bucket-key-enabled: true # Reduce KMS costs.
   defang-aws:deregistration-delay: 0
   defang-aws:fargate-capacity-provider: "FARGATE_SPOT" # Interruptible capacity.
@@ -23,14 +25,19 @@ config:
   defang-aws:number-of-availability-zones: 2
   defang-gcp:allow-burstable: true
   defang-gcp:availability-type: "ZONAL"
+  # defang-gcp:backup-enabled: false
+  # defang-gcp:point-in-time-recovery: false
+  # defang-gcp:deletion-protection: false
   defang-gcp:ingress: "INGRESS_TRAFFIC_ALL"
   defang-gcp:max-replicas: 0 # Single instance.
   defang-gcp:ssl-mode: "ALLOW_UNENCRYPTED_AND_ENCRYPTED"
   defang-azure:log-retention-days: 1 # Minimum 30 days.
+  # defang-azure:geo-redundant-backup: false
   defang-azure:high-availability: false
   defang-azure:postgres-tier: "burstable"
   defang-azure:max-replicas: 0 # Single instance.
   defang-scaleway:log-retention-days: 1
+  # defang-scaleway:backup-retention-days: 0
   defang-scaleway:high-availability: false
   defang-aws:models:
     chat-default:
