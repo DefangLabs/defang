@@ -71,61 +71,52 @@ func TestCanIUseProvider(t *testing.T) {
 	CliVersion = "v1.2.3"
 
 	tests := []struct {
-		name          string
-		projectName   string
-		allowUpgrade  bool
-		cdEnv         string // DEFANG_CD_IMAGE override
-		pulumiEnv     string // DEFANG_PULUMI_VERSION override
-		fabricCD      string // what fabric returns
-		fabricPulumi  string // what fabric returns
-		fabricForced  bool   // force upgrade flag
-		fabricErr     error  // CanIUse error (e.g. permission denied)
-		prevCD        string // previously deployed
-		prevPulumi    string // previously deployed
-		prevErr       error  // GetProjectUpdate error
-		wantErr       bool   // expect CanIUseProvider to return error
-		wantCD        string // expected final CD image
-		wantPulumi    string // expected final Pulumi version
-		wantReqCD     string // expected CdVersion in request to fabric
-		wantReqPulumi string // expected PulumiVersion in request to fabric
+		name         string
+		projectName  string
+		allowUpgrade bool
+		cdEnv        string // DEFANG_CD_IMAGE override
+		pulumiEnv    string // DEFANG_PULUMI_VERSION override
+		fabricCD     string // what fabric returns
+		fabricPulumi string // what fabric returns (ignored)
+		fabricForced bool   // force upgrade flag
+		fabricErr    error  // CanIUse error (e.g. permission denied)
+		prevCD       string // previously deployed
+		prevPulumi   string // previously deployed (ignored)
+		prevErr      error  // GetProjectUpdate error
+		wantErr      bool   // expect CanIUseProvider to return error
+		wantCD       string // expected final CD image
+		wantPulumi   string // expected final Pulumi version
+		wantReqCD    string // expected CdVersion in request to fabric
 	}{
 		{
-			name:         "new project uses latest from fabric",
+			name:         "new project uses latest CD from fabric; Pulumi version ignored",
 			projectName:  "myproject",
 			fabricCD:     "cd:v2",
 			fabricPulumi: "3.100",
-			// prevErr is nil, projectUpdate is nil → providers return (nil, nil) for new projects
-			wantCD:     "cd:v2",
-			wantPulumi: "3.100",
+			wantCD:       "cd:v2",
+			wantPulumi:   "",
 		},
 		{
-			name:          "fabric can override even with allowUpgrade false",
-			projectName:   "myproject",
-			fabricCD:      "cd:v2",
-			fabricPulumi:  "3.100",
-			fabricForced:  true,
-			prevCD:        "cd:v1",
-			prevPulumi:    "3.90",
-			wantCD:        "cd:v2",
-			wantPulumi:    "3.100",
-			wantReqCD:     "cd:v1",
-			wantReqPulumi: "3.90",
+			name:         "fabric can override even with allowUpgrade false",
+			projectName:  "myproject",
+			fabricCD:     "cd:v2",
+			fabricPulumi: "3.100",
+			fabricForced: true,
+			prevCD:       "cd:v1",
+			wantCD:       "cd:v2",
+			wantReqCD:    "cd:v1",
 		},
 		{
-			name:          "allow-upgrade uses latest from fabric",
-			projectName:   "myproject",
-			allowUpgrade:  true,
-			fabricCD:      "cd:v2",
-			fabricPulumi:  "3.100",
-			prevCD:        "cd:v1",
-			prevPulumi:    "3.90",
-			wantCD:        "cd:v2",
-			wantPulumi:    "3.100",
-			wantReqCD:     "", // not sent when allowUpgrade
-			wantReqPulumi: "",
+			name:         "allow-upgrade uses latest from fabric",
+			projectName:  "myproject",
+			allowUpgrade: true,
+			fabricCD:     "cd:v2",
+			prevCD:       "cd:v1",
+			wantCD:       "cd:v2",
+			wantReqCD:    "", // not sent when allowUpgrade
 		},
 		{
-			name:         "env override takes precedence over everything",
+			name:         "env overrides take precedence over everything",
 			projectName:  "myproject",
 			cdEnv:        "cd:custom",
 			pulumiEnv:    "3.50",
@@ -137,66 +128,56 @@ func TestCanIUseProvider(t *testing.T) {
 			wantPulumi:   "3.50",
 		},
 		{
-			name:          "same versions no change",
-			projectName:   "myproject",
-			fabricCD:      "cd:v1",
-			fabricPulumi:  "3.90",
-			prevCD:        "cd:v1",
-			prevPulumi:    "3.90",
-			wantCD:        "cd:v1",
-			wantPulumi:    "3.90",
-			wantReqCD:     "cd:v1",
-			wantReqPulumi: "3.90",
+			name:        "Pulumi env is used even without a CD override",
+			projectName: "myproject",
+			pulumiEnv:   "3.50",
+			fabricCD:    "cd:v2",
+			wantCD:      "cd:v2",
+			wantPulumi:  "3.50",
 		},
 		{
-			name:         "empty project name skips pinning",
-			projectName:  "",
-			fabricCD:     "cd:v2",
-			fabricPulumi: "3.100",
-			wantCD:       "cd:v2",
-			wantPulumi:   "3.100",
+			name:        "same CD version no change",
+			projectName: "myproject",
+			fabricCD:    "cd:v1",
+			prevCD:      "cd:v1",
+			wantCD:      "cd:v1",
+			wantReqCD:   "cd:v1",
 		},
 		{
-			name:         "nil project update uses latest",
-			projectName:  "myproject",
-			fabricCD:     "cd:v2",
-			fabricPulumi: "3.100",
-			// prevCD/prevPulumi left empty, projectUpdate will be nil
-			wantCD:     "cd:v2",
-			wantPulumi: "3.100",
+			name:        "empty project name skips pinning",
+			projectName: "",
+			fabricCD:    "cd:v2",
+			wantCD:      "cd:v2",
 		},
 		{
-			name:          "previous CD set but previous Pulumi empty pins CD only",
-			projectName:   "myproject",
-			fabricCD:      "cd:v2",
-			fabricPulumi:  "3.100",
-			prevCD:        "cd:v1",
-			prevPulumi:    "",
-			wantCD:        "cd:v1",
-			wantPulumi:    "3.100",
-			wantReqCD:     "cd:v1",
-			wantReqPulumi: "",
+			name:        "nil project update uses latest",
+			projectName: "myproject",
+			fabricCD:    "cd:v2",
+			wantCD:      "cd:v2",
 		},
 		{
-			name:          "partial env override: CD from env, Pulumi pinned",
-			projectName:   "myproject",
-			cdEnv:         "cd:custom",
-			fabricCD:      "cd:v2",
-			fabricPulumi:  "3.100",
-			prevCD:        "cd:v1",
-			prevPulumi:    "3.90",
-			wantCD:        "cd:custom",
-			wantPulumi:    "3.90",
-			wantReqCD:     "cd:v1", // still fetched because Pulumi needs pinning
-			wantReqPulumi: "3.90",
+			name:        "previous Pulumi version does not pin or reach fabric",
+			projectName: "myproject",
+			fabricCD:    "cd:v2",
+			prevCD:      "cd:v1",
+			prevPulumi:  "3.90",
+			wantCD:      "cd:v1",
+			wantReqCD:   "cd:v1",
 		},
 		{
-			name:         "GetProjectUpdate error propagates",
-			projectName:  "myproject",
-			fabricCD:     "cd:v2",
-			fabricPulumi: "3.100",
-			prevErr:      errors.New("transient S3 error"),
-			wantErr:      true,
+			name:        "CD from env: previous deployment is not looked up",
+			projectName: "myproject",
+			cdEnv:       "cd:custom",
+			fabricCD:    "cd:v2",
+			prevCD:      "cd:v1",
+			wantCD:      "cd:custom",
+		},
+		{
+			name:        "GetProjectUpdate error propagates",
+			projectName: "myproject",
+			fabricCD:    "cd:v2",
+			prevErr:     errors.New("transient S3 error"),
+			wantErr:     true,
 		},
 		{
 			name:        "fabric error propagates",
@@ -258,8 +239,8 @@ func TestCanIUseProvider(t *testing.T) {
 			if fabric.lastReq.PreferCdVersion != tt.wantReqCD {
 				t.Errorf("request CdVersion = %q, want %q", fabric.lastReq.PreferCdVersion, tt.wantReqCD)
 			}
-			if fabric.lastReq.PreferPulumiVersion != tt.wantReqPulumi {
-				t.Errorf("request PulumiVersion = %q, want %q", fabric.lastReq.PreferPulumiVersion, tt.wantReqPulumi)
+			if fabric.lastReq.PreferPulumiVersion != "" {
+				t.Errorf("request PreferPulumiVersion = %q, want empty", fabric.lastReq.PreferPulumiVersion)
 			}
 
 			if fabric.lastReq.CliVersion != CliVersion {
