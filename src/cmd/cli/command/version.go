@@ -1,10 +1,8 @@
 package command
 
 import (
-	"errors"
 	"strings"
 
-	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/github"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/spf13/cobra"
@@ -40,7 +38,7 @@ var versionCmd = &cobra.Command{
 	Use:     "version",
 	Args:    cobra.NoArgs,
 	Aliases: []string{"ver", "stat", "status"}, // for backwards compatibility
-	Short:   "Get version information for the CLI and Fabric service",
+	Short:   "Get version information for the CLI",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		term.Printc(term.BrightCyan, "Defang CLI:    ")
 		term.Println(GetCurrentVersion())
@@ -49,9 +47,6 @@ var versionCmd = &cobra.Command{
 		ver, err := github.GetLatestReleaseTag(cmd.Context())
 		term.Println(ver)
 
-		term.Printc(term.BrightCyan, "Defang Fabric: ")
-		ver, err2 := cli.GetVersion(cmd.Context(), global.Client)
-		term.Println(ver)
-		return errors.Join(err, err2)
+		return err
 	},
 }

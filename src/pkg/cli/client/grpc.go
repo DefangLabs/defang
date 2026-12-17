@@ -72,10 +72,6 @@ func (g *GrpcClient) SetFabricClient(client defangv1connect.FabricControllerClie
 	g.client = client
 }
 
-func (g GrpcClient) GetVersions(ctx context.Context) (*defangv1.Version, error) {
-	return getMsg(g.client.GetVersion(ctx, &connect.Request[emptypb.Empty]{}))
-}
-
 func (g GrpcClient) Token(ctx context.Context, req *defangv1.TokenRequest) (*defangv1.TokenResponse, error) {
 	req.AnonId = g.anonID
 	return getMsg(g.client.Token(ctx, connect.NewRequest(req)))
