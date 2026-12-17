@@ -52,6 +52,16 @@ func CanIUseProvider(ctx context.Context, client FabricClient, provider Provider
 		return err
 	}
 
+	// The previously deployed CD image may predate CodeBuild (no Pulumi); translate it
+	// to the CodeBuild-compatible image, which is then forced regardless of version.
+	if preferCdVersion != "" && provider.Driver() == "codebuild" {
+		if image, err := codeBuildImage(preferCdVersion); err == nil {
+			resp.CdImage = image
+			resp.ForcedVersion = true
+			resp.ForcedReason = "the previously deployed CD image is incompatible with AWS CodeBuild"
+		}
+	}
+
 	forcedReason := resp.ForcedReason
 	if resp.ForcedVersion && forcedReason == "" {
 		forcedReason = "the previous CD image is incompatible with your CLI"
