@@ -336,3 +336,11 @@ func TestLookupTXTContains(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckDomainDNSReadyDoesNotMutateTargets(t *testing.T) {
+	targets := []string{"Example.COM."}
+	CheckDomainDNSReady(t.Context(), "x.example.com", targets, func(string) Resolver { return &MockResolver{} })
+	if targets[0] != "Example.COM." {
+		t.Errorf("targets were modified: %v", targets)
+	}
+}
