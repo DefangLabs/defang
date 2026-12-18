@@ -325,28 +325,3 @@ func hasSubstitution(s, key string) bool {
 	pattern := regexp.MustCompile(`(^|[^$])\$\{` + regexp.QuoteMeta(key) + `:?[-+?]`)
 	return pattern.MatchString(s)
 }
-
-func (l *Loader) CreateProjectForDebug() (*Project, error) {
-	projOpts, err := l.newProjectOptions(true)
-	if err != nil {
-		return nil, err
-	}
-
-	// get the project name
-	if projOpts.Name == "" {
-		dir, err := os.Getwd()
-		if err != nil {
-			return nil, err
-		}
-
-		projOpts.Name = filepath.Base(dir)
-	}
-	project := &Project{
-		Name:         projOpts.Name,
-		WorkingDir:   projOpts.WorkingDir,
-		Environment:  projOpts.Environment,
-		ComposeFiles: projOpts.ConfigPaths,
-	}
-
-	return project, nil
-}

@@ -99,7 +99,6 @@ After installing, use `/defang:deploy` to guide you through deploying your proje
 - Read our [Getting Started](https://docs.defang.io/docs/intro/getting-started) page
 - Follow the installation instructions from the [Installing](https://docs.defang.io/docs/intro/getting-started#install-the-defang-cli) page
 - Take a look at our [Samples](https://github.com/DefangLabs/samples) in Golang, Python, and Node.js that show how to accomplish various tasks and deploy them
-- Try the AI integration by running `defang generate`
 - Start your new service with `defang compose up`
 
 ## Installing
@@ -236,7 +235,6 @@ The Defang CLI recognizes the following environment variables:
 - `DEFANG_HIDE_HINTS` - If set to `true`, hides hints in the CLI output; defaults to `false`
 - `DEFANG_HIDE_UPDATE` - If set to `true`, hides the update notification; defaults to `false`
 - `DEFANG_ISSUER` - The OAuth2 issuer to use for authentication; defaults to `https://auth.defang.io`
-- `DEFANG_MODEL_ID` - The model ID of the LLM to use for the generate/debug AI integration (Pro users only)
 - `DEFANG_NO_CACHE` - If set to `true`, disables pull-through caching of container images; defaults to `false`
 - `DEFANG_PREFIX` - The prefix to use for all BYOC resources; defaults to `Defang`
 - `DEFANG_PROVIDER` - The name of the cloud provider to use, `auto` (default), `aws`, `azure`, `digitalocean`, `gcp`, or `scaleway`

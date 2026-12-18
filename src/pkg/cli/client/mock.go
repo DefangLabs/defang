@@ -279,7 +279,3 @@ func (m MockLoader) LoadProjectName(context.Context) (string, bool, error) {
 func (m MockLoader) ProjectWorkingDir(context.Context) (string, error) {
 	return ".", nil
 }
-
-func (m MockLoader) CreateProjectForDebug() (*composeTypes.Project, error) {
-	return &m.Project, m.Error
-}

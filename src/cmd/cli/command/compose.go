@@ -17,7 +17,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/client/byoc"
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
-	"github.com/DefangLabs/defang/src/pkg/debug"
 	"github.com/DefangLabs/defang/src/pkg/dryrun"
 	"github.com/DefangLabs/defang/src/pkg/logs"
 	"github.com/DefangLabs/defang/src/pkg/modes"
@@ -73,7 +72,7 @@ func makeComposeUpCmd() *cobra.Command {
 
 			project, loadErr := session.Loader.LoadProject(ctx)
 			if loadErr != nil {
-				return handleInvalidComposeFileErr(ctx, loadErr)
+				return loadErr
 			}
 
 			// Check if the user has permission to use the provider. A model project
@@ -132,12 +131,7 @@ func makeComposeUpCmd() *cobra.Command {
 				TTL:        ttl,
 			})
 			if err != nil {
-				composeErr := err
-				debugger, err := debug.NewDebugger(ctx, global.FabricAddr, session.Stack, !global.NonInteractive)
-				if err != nil {
-					return err
-				}
-				return handleComposeUpErr(ctx, debugger, project, session.Provider, composeErr)
+				return handleComposeUpErr(err)
 			}
 
 			if len(deploy.Services) == 0 {
@@ -159,21 +153,8 @@ func makeComposeUpCmd() *cobra.Command {
 			tailOptions := newTailOptionsForDeploy(session.Stack.Name, deploy.Etag, since, global.Verbose)
 			serviceStates, err := cli.TailAndMonitor(ctx, project, session.Provider, time.Duration(waitTimeout)*time.Second, tailOptions)
 			if err != nil {
-				deploymentErr := err
-				debugger, err := debug.NewDebugger(ctx, global.FabricAddr, session.Stack, !global.NonInteractive)
-				if err != nil {
-					term.Warn("Failed to initialize debugger:", err)
-					return deploymentErr
-				}
-				handleTailAndMonitorErr(ctx, deploymentErr, debugger, debug.DebugConfig{
-					Deployment: deploy.Etag,
-					Project:    project,
-					ProviderID: &session.Stack.Provider,
-					Stack:      session.Stack.Name,
-					Since:      since,
-					Until:      time.Now(),
-				})
-				return deploymentErr
+				handleTailAndMonitorErr(err, newTailOptionsForDeploy(session.Stack.Name, deploy.Etag, since, true))
+				return err
 			}
 
 			for _, service := range deploy.Services {
@@ -334,55 +315,18 @@ func promptToCreateStack(ctx context.Context, targetDirectory string, params sta
 	return nil
 }
 
-func handleComposeUpErr(ctx context.Context, debugger *debug.Debugger, project *compose.Project, provider client.Provider, originalErr error) error {
+func handleComposeUpErr(originalErr error) error {
 	if errors.Is(originalErr, types.ErrComposeFileNotFound) {
-		// TODO: suggest to generate a compose file based on the current project
 		printDefangHint("To start a new project, do:", "new")
-	}
-
-	if errors.Is(originalErr, byoc.ErrLocalPulumiStopped) {
-		return originalErr
-	}
-	// In CI only paid accounts auto-run the debugger; others just get the error.
-	if global.NonInteractive && !debugger.AutoApprove() {
-		return originalErr
-	}
-
-	term.Error("Error:", client.PrettyError(originalErr))
-	// The debugger runs for its side effect only. It returns nil once it has
-	// explained the failure, so returning its error here would turn a fatal
-	// deployment error into exit code 0 — a false-green CI deploy for every
-	// account that auto-approves the debugger.
-	if debugErr := debugger.DebugDeploymentError(ctx, debug.DebugConfig{
-		Project: project,
-	}, originalErr); debugErr != nil {
-		term.Debug("debugger failed:", debugErr)
 	}
 	return originalErr
 }
 
-func handleTailAndMonitorErr(ctx context.Context, err error, debugger *debug.Debugger, debugConfig debug.DebugConfig) {
+func handleTailAndMonitorErr(err error, tailOptions cli.TailOptions) {
 	var errDeploymentFailed client.ErrDeploymentFailed
 	if errors.As(err, &errDeploymentFailed) {
-		// Tail got canceled because of deployment failure: prompt to show the debugger
 		term.Warn(errDeploymentFailed)
-		if errDeploymentFailed.Service != "" {
-			debugConfig.FailedServices = []string{errDeploymentFailed.Service}
-		}
-
-		// In CI there is no one to prompt, so only paid accounts (which auto-approve) run the
-		// debugger automatically; everyone else gets a hint to debug interactively.
-		if global.NonInteractive && !debugger.AutoApprove() {
-			printDefangHint("To debug the deployment, do:", debugConfig.String())
-			return
-		}
-
-		// Call the AI debug endpoint using the original command context (not the tail ctx which is canceled)
-		if nil != debugger.DebugDeploymentError(ctx, debugConfig, errDeploymentFailed) {
-			// don't show this defang hint if debugging was successful
-			tailOptions := newTailOptionsForDeploy(debugConfig.Stack, debugConfig.Deployment, debugConfig.Since, true)
-			printDefangHint("To see the logs of the failed service, run:", "logs "+tailOptions.String())
-		}
+		printDefangHint("To see the logs of the failed service, run:", "logs "+tailOptions.String())
 	}
 }
 
@@ -489,24 +433,8 @@ func makeComposeDownCmd() *cobra.Command {
 					term.Warn("Unable to tail logs. Detaching.")
 					return nil
 				}
-				// A failed destroy (e.g. CodeBuild exit status) is when resources get orphaned, so prompt
-				// the AI debugger just like `up` does; it can guide the user through cleanup.
-				// handleTailAndMonitorErr skips the prompt in non-interactive mode.
-				deploymentErr := err
-				debugger, dbgErr := debug.NewDebugger(cmd.Context(), global.FabricAddr, session.Stack, !global.NonInteractive)
-				if dbgErr != nil {
-					term.Warn("Failed to initialize debugger:", dbgErr)
-					return deploymentErr
-				}
-				handleTailAndMonitorErr(cmd.Context(), deploymentErr, debugger, debug.DebugConfig{
-					Deployment:  deployment,
-					ProviderID:  &session.Stack.Provider,
-					Stack:       session.Stack.Name,
-					ProjectName: projectName,
-					Since:       since,
-					Until:       time.Now(),
-				})
-				return deploymentErr
+				handleTailAndMonitorErr(err, newTailOptionsForDeploy(session.Stack.Name, deployment, since, true))
+				return err
 			}
 			term.Info("Done.")
 
@@ -589,7 +517,7 @@ func makeComposeConfigCmd() *cobra.Command {
 
 			project, loadErr := sessionx.Loader.LoadProject(ctx)
 			if loadErr != nil {
-				return handleInvalidComposeFileErr(ctx, loadErr)
+				return loadErr
 			}
 
 			_, _, err = cli.ComposeUp(ctx, global.Client, sessionx.Provider, sessionx.Stack, cli.ComposeUpParams{

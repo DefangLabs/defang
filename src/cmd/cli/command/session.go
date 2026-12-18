@@ -11,7 +11,6 @@ import (
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
-	"github.com/DefangLabs/defang/src/pkg/debug"
 	"github.com/DefangLabs/defang/src/pkg/session"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
@@ -125,7 +124,7 @@ func newStackManagerForLoader(ctx context.Context, loader *compose.Loader) (sess
 	targetDirectory, err := loader.ProjectWorkingDir(ctx)
 	if err != nil {
 		if !errors.Is(err, types.ErrComposeFileNotFound) {
-			return nil, handleInvalidComposeFileErr(ctx, err)
+			return nil, err
 		}
 		term.Debugf("Could not determine project working directory: %v", err)
 		// No project directory; look for .defang directory in current or parent directories
@@ -170,32 +169,4 @@ func findTargetDirectory(wd string) (string, error) {
 		}
 		wd = parent
 	}
-}
-
-func handleInvalidComposeFileErr(ctx context.Context, loadErr error) error {
-	if global.NonInteractive {
-		return loadErr
-	}
-
-	if !strings.HasPrefix(loadErr.Error(), "yaml: ") && !strings.HasPrefix(loadErr.Error(), "validating ") {
-		return loadErr
-	}
-
-	term.Error("Cannot load project:", loadErr)
-	project, err := compose.NewLoader().CreateProjectForDebug()
-	if err != nil {
-		return fmt.Errorf("%w; original error: %w", err, loadErr)
-	}
-
-	debugger, err := debug.NewDebugger(ctx, global.FabricAddr, &stacks.Parameters{}, !global.NonInteractive)
-	if err != nil {
-		return fmt.Errorf("%w; original error: %w", err, loadErr)
-	}
-	debugErr := debugger.DebugComposeLoadError(ctx, debug.DebugConfig{
-		Project: project,
-	}, loadErr)
-	if debugErr != nil {
-		return fmt.Errorf("failed to debug compose load error: %w; original error: %v", debugErr, loadErr)
-	}
-	return loadErr
 }
