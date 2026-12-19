@@ -21,7 +21,7 @@ config:
   defang-gcp:deletion-protection: true
   defang-gcp:availability-type: "REGIONAL" # Survive a zone failure.
   defang-gcp:allow-burstable: false
-  defang-gcp:backup-enabled: true
+  defang-gcp:backup-retention-days: 7
   defang-gcp:point-in-time-recovery: true
   defang-gcp:ingress: "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
   defang-gcp:launch-stage: "GA"
@@ -30,6 +30,7 @@ config:
   defang-gcp:ssl-mode: "ENCRYPTED_ONLY"
   defang-azure:log-retention-days: 30 # Minimum 30 days.
   defang-azure:geo-redundant-backup: true # Recover across regions.
+  defang-azure:deletion-protection: true # CanNotDelete lock on Postgres.
   defang-azure:high-availability: true # Survive a zone failure.
   defang-azure:postgres-tier: "general"
   defang-azure:max-replicas: 10
