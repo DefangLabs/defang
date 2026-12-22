@@ -52,10 +52,10 @@ func CanIUseProvider(ctx context.Context, client FabricClient, provider Provider
 		return err
 	}
 
-	// The previously deployed CD image may predate CodeBuild (no Pulumi); translate it
-	// to the CodeBuild-compatible image, which is then forced regardless of version.
-	if preferCdVersion != "" && provider.Driver() == "codebuild" {
-		if image, err := codeBuildImage(preferCdVersion); err == nil {
+	// The previously deployed CD image may be unusable by the provider (e.g. it predates
+	// CodeBuild); if so, use the translated image, which is forced regardless of version.
+	if m, ok := provider.(cdImageMigrator); ok && preferCdVersion != "" {
+		if image, ok := m.MigrateCDImage(preferCdVersion); ok {
 			resp.CdImage = image
 			resp.ForcedVersion = true
 			resp.ForcedReason = "the previously deployed CD image is incompatible with AWS CodeBuild"
@@ -75,6 +75,12 @@ func CanIUseProvider(ctx context.Context, client FabricClient, provider Provider
 
 	provider.SetCanIUseConfig(resp)
 	return nil
+}
+
+// cdImageMigrator is implemented by providers that can translate a previously
+// deployed CD image into one that works with the current CLI/provider.
+type cdImageMigrator interface {
+	MigrateCDImage(previous string) (string, bool)
 }
 
 type versionLabel string
