@@ -325,3 +325,43 @@ func TestPinVersion(t *testing.T) {
 		})
 	}
 }
+
+type mockMigratingProvider struct {
+	mockCanIUseProvider
+	image string
+	ok    bool
+}
+
+func (m *mockMigratingProvider) MigrateCDImage(string) (string, bool) { return m.image, m.ok }
+
+func TestCanIUseProviderMigratesCDImage(t *testing.T) {
+	const prev = "registry/cd@sha256:old"
+	tests := []struct {
+		name     string
+		migrated string
+		ok       bool
+		wantCD   string
+	}{
+		{"migrated image is forced", "registry/cd@sha256:new", true, "registry/cd@sha256:new"},
+		{"no migration keeps previous pin", "", false, prev},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			provider := &mockMigratingProvider{
+				mockCanIUseProvider: mockCanIUseProvider{projectUpdate: &defangv1.ProjectUpdate{CdVersion: prev}},
+				image:               tt.migrated,
+				ok:                  tt.ok,
+			}
+			fabric := &mockCanIUseFabric{resp: &defangv1.CanIUseResponse{CdImage: "registry/cd:latest"}}
+			if err := CanIUseProvider(t.Context(), fabric, provider, "proj", 1, false); err != nil {
+				t.Fatal(err)
+			}
+			if got := provider.config.CdImage; got != tt.wantCD {
+				t.Errorf("CdImage = %q, want %q", got, tt.wantCD)
+			}
+			if provider.config.ForcedVersion != tt.ok {
+				t.Errorf("ForcedVersion = %v, want %v", provider.config.ForcedVersion, tt.ok)
+			}
+		})
+	}
+}
