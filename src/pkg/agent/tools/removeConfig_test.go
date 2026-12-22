@@ -31,7 +31,7 @@ func (m *MockRemoveConfigCLI) Connect(ctx context.Context, fabricAddr string) (c
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockRemoveConfigCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabric client.FabricClient, stack string) (client.Provider, error) {
@@ -93,7 +93,7 @@ func TestHandleRemoveConfigTool(t *testing.T) {
 				m.ConnectError = errors.New("connection failed")
 			},
 			expectError:   true,
-			expectedError: "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
+			expectedError: "connection failed",
 		},
 		{
 			name:       "load_project_name_error",

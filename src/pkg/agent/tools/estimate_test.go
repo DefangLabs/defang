@@ -39,7 +39,7 @@ func (m *MockEstimateCLI) Connect(ctx context.Context, fabricAddr string) (clien
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockEstimateCLI) LoadProject(ctx context.Context, loader client.Loader) (*compose.Project, error) {
@@ -119,7 +119,7 @@ func TestHandleEstimateTool(t *testing.T) {
 				m.Project = &compose.Project{Name: "test-project"}
 				m.ConnectError = errors.New("connection failed")
 			},
-			expectedError: "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
+			expectedError: "connection failed",
 		},
 		{
 			name: "set_provider_id_error",

@@ -2,10 +2,7 @@ package command
 
 import (
 	"fmt"
-	"net/http/httptest"
 	"testing"
-
-	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 )
 
 func TestIsNewer(t *testing.T) {
@@ -57,20 +54,7 @@ func TestVersion(t *testing.T) {
 	}
 
 	t.Run("live", func(t *testing.T) {
-		err := testCommand(t, []string{"version"}, "")
-		if err != nil {
-			t.Fatalf("Version() failed: %v", err)
-		}
-	})
-
-	t.Run("mock", func(t *testing.T) {
-		mockService := &mockFabricService{}
-		_, handler := defangv1connect.NewFabricControllerHandler(mockService)
-
-		server := httptest.NewServer(handler)
-		t.Cleanup(server.Close)
-
-		err := testCommand(t, []string{"version"}, server.URL)
+		err := testCommand(t, []string{"version"})
 		if err != nil {
 			t.Fatalf("Version() failed: %v", err)
 		}

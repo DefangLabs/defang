@@ -162,13 +162,13 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 			},
 
 			expectedError:       true,
-			errorMessage:        "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
+			errorMessage:        "connection failed",
 			expectedGetServices: false,
 		},
 		{
 			name: "load_project_name_error",
 			mockCLI: &MockCLI{
-				MockClient:           &client.GrpcClient{},
+				MockClient:           client.LocalFabric{},
 				MockProvider:         &client.MockProvider{},
 				LoadProjectNameError: errors.New("failed to load project name"),
 			},
@@ -182,7 +182,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 		{
 			name: "get_services_no_services_error",
 			mockCLI: &MockCLI{
-				MockClient:       &client.GrpcClient{},
+				MockClient:       client.LocalFabric{},
 				MockProvider:     &client.MockProvider{},
 				MockProjectName:  "test-project",
 				GetServicesError: cli.ErrNoServices{ProjectName: "test-project"},
@@ -195,7 +195,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 		{
 			name: "get_services_project_not_deployed",
 			mockCLI: &MockCLI{
-				MockClient:       &client.GrpcClient{},
+				MockClient:       client.LocalFabric{},
 				MockProvider:     &client.MockProvider{},
 				MockProjectName:  "test-project",
 				GetServicesError: createConnectError(connect.CodeNotFound, "project test-project is not deployed in Playground"),
@@ -208,7 +208,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 		{
 			name: "get_services_generic_error",
 			mockCLI: &MockCLI{
-				MockClient:       &client.GrpcClient{},
+				MockClient:       client.LocalFabric{},
 				MockProvider:     &client.MockProvider{},
 				MockProjectName:  "test-project",
 				GetServicesError: errors.New("generic GetServices failure"),
@@ -222,7 +222,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 		{
 			name: "successful_cli_operations_until_get_services",
 			mockCLI: &MockCLI{
-				MockClient:      &client.GrpcClient{},
+				MockClient:      client.LocalFabric{},
 				MockProvider:    &client.MockProvider{},
 				MockProjectName: "test-project",
 				MockServices: []cli.ServiceLineItem{

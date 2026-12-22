@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"iter"
-	"net/http"
 	"net/url"
 	"sync"
 	"sync/atomic"
@@ -13,7 +12,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/dns"
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
-	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 	composeTypes "github.com/compose-spec/compose-go/v2/types"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -195,14 +193,6 @@ type MockFabricClient struct {
 	FabricClient
 	DelegateDomain string
 	Recipe         *defangv1.Recipe // returned by GetRecipe; defaults to an active recipe when nil
-}
-
-func (m MockFabricClient) GetFabricClient() defangv1connect.FabricControllerClient {
-	return defangv1connect.NewFabricControllerClient(http.DefaultClient, "localhost")
-}
-
-func (m MockFabricClient) AgreeToS(ctx context.Context) error {
-	return nil
 }
 
 func (m MockFabricClient) CanIUse(ctx context.Context, req *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error) {

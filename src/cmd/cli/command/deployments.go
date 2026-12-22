@@ -10,11 +10,10 @@ import (
 
 func makeDeploymentsCmd(use string) *cobra.Command {
 	deploymentsCmd := &cobra.Command{
-		Use:         use,
-		Aliases:     slices.Compact([]string{"deployments", use, "ls", "deployment", "deploys", "deps", "dep", "ls", "list"}),
-		Annotations: authNeededAlways,
-		Args:        cobra.NoArgs,
-		Short:       "List all deployments",
+		Use:     use,
+		Aliases: slices.Compact([]string{"deployments", use, "ls", "deployment", "deploys", "deps", "dep", "ls", "list"}),
+		Args:    cobra.NoArgs,
+		Short:   "List all deployments",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var limit, _ = cmd.Flags().GetUint32("limit")
 			var all, _ = cmd.Flags().GetBool("all")

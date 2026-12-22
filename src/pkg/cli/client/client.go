@@ -6,30 +6,22 @@ import (
 
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
-	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 )
 
 type FabricClient interface {
-	AgreeToS(context.Context) error
 	CanIUse(context.Context, *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error)
-	CheckLoginAndToS(context.Context) error
 	CreateDelegateSubdomainZone(context.Context, *defangv1.DelegateSubdomainZoneRequest) (*defangv1.DelegateSubdomainZoneResponse, error)
 	DeleteSubdomainZone(context.Context, *defangv1.DeleteSubdomainZoneRequest) error
 	Estimate(context.Context, *defangv1.EstimateRequest) (*defangv1.EstimateResponse, error)
 	GetDelegateSubdomainZone(context.Context, *defangv1.GetDelegateSubdomainZoneRequest) (*defangv1.DelegateSubdomainZoneResponse, error)
-	GetFabricClient() defangv1connect.FabricControllerClient
 	GetRecipe(context.Context, *defangv1.GetRecipeRequest) (*defangv1.GetRecipeResponse, error)
-	GetRequestedTenant() types.TenantNameOrID
 	GetTenantName() types.TenantLabel
 	ListDeployments(context.Context, *defangv1.ListDeploymentsRequest) (*defangv1.ListDeploymentsResponse, error)
 	ListRecipes(context.Context) (*defangv1.ListRecipesResponse, error)
 	Preview(context.Context, *defangv1.PreviewRequest) (*defangv1.PreviewResponse, error)
 	PutDeployment(context.Context, *defangv1.PutDeploymentRequest) error
 	PutRecipe(context.Context, *defangv1.PutRecipeRequest) error
-	RevokeToken(context.Context) error
-	Token(context.Context, *defangv1.TokenRequest) (*defangv1.TokenResponse, error)
 	Track(string, ...Property) error
-	WhoAmI(context.Context) (*defangv1.WhoAmIResponse, error)
 }
 
 type Property struct {

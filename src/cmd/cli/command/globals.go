@@ -11,7 +11,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
-	"github.com/DefangLabs/defang/src/pkg/types"
 )
 
 /*
@@ -65,18 +64,16 @@ Note: Ensure the flag name, environment variable name, and struct field name are
 and follow the established naming conventions.
 */
 type GlobalConfig struct {
-	Client          client.FabricClient
-	ColorMode       ColorMode
-	Debug           bool
-	FabricAddr      string
-	HasTty          bool
-	HideUpdate      bool
-	Json            bool
-	NonInteractive  bool
-	Stack           stacks.Parameters
-	TenantSelection types.TenantNameOrID // workspace
-	Utc             bool
-	Verbose         bool
+	Client         client.FabricClient
+	ColorMode      ColorMode
+	Debug          bool
+	HasTty         bool
+	HideUpdate     bool
+	Json           bool
+	NonInteractive bool
+	Stack          stacks.Parameters
+	Utc            bool
+	Verbose        bool
 }
 
 func (global *GlobalConfig) Interactive() bool {
@@ -119,18 +116,8 @@ func NewGlobalConfig() *GlobalConfig {
 	json := pkg.GetenvBool("DEFANG_JSON")
 	hastty := term.IsTerminal() && !pkg.GetenvBool("CI")
 
-	tenant := types.TenantNameOrID("")
-	if fromEnv, ok := os.LookupEnv("DEFANG_WORKSPACE"); ok {
-		tenant = types.TenantNameOrID(fromEnv)
-	} else if fromEnv, ok := os.LookupEnv("DEFANG_ORG"); ok {
-		tenant = types.TenantNameOrID(fromEnv)
-		// stderr: this runs at package init, and `mcp serve` needs a clean stdout
-		term.WarnToStderr("DEFANG_ORG is deprecated; use DEFANG_WORKSPACE instead")
-	}
-
 	return &GlobalConfig{
 		ColorMode:      color,
-		FabricAddr:     pkg.Getenv("DEFANG_FABRIC", client.DefangFabric),
 		Debug:          pkg.GetenvBool("DEFANG_DEBUG"),
 		HasTty:         hastty,
 		HideUpdate:     pkg.GetenvBool("DEFANG_HIDE_UPDATE"),
@@ -142,8 +129,7 @@ func NewGlobalConfig() *GlobalConfig {
 			Recipe:   recipe,
 			Region:   client.GetRegion(provider),
 		},
-		Verbose:         pkg.GetenvBool("DEFANG_VERBOSE"),
-		TenantSelection: tenant,
+		Verbose: pkg.GetenvBool("DEFANG_VERBOSE"),
 	}
 }
 
@@ -151,7 +137,6 @@ func (global *GlobalConfig) ToMap() map[string]string {
 	m := make(map[string]string)
 	m["DEFANG_COLOR"] = global.ColorMode.String()
 	m["DEFANG_DEBUG"] = strconv.FormatBool(global.Debug)
-	m["DEFANG_FABRIC"] = global.FabricAddr
 	m["DEFANG_NON_INTERACTIVE"] = strconv.FormatBool(global.NonInteractive)
 	if global.Stack.Provider != client.ProviderAuto {
 		m["DEFANG_PROVIDER"] = global.Stack.Provider.String()

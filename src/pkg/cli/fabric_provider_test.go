@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"net/http"
+
 	"context"
+	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 
 	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
@@ -12,7 +15,28 @@ import (
 // Calling any other Provider method panics (nil embedded interface).
 type fabricTestProvider struct {
 	client.Provider
-	fabric client.FabricClient
+	fabric testFabric
+}
+
+// testFabric is a FabricClient backed by a mock Fabric gRPC server.
+type testFabric struct {
+	client.LocalFabric
+	ctrl defangv1connect.FabricControllerClient
+}
+
+// connectTestFabric connects to a mock Fabric gRPC server at host:port.
+func connectTestFabric(hostPort string) testFabric {
+	return testFabric{ctrl: defangv1connect.NewFabricControllerClient(http.DefaultClient, "http://"+hostPort, connect.WithGRPC())}
+}
+
+func (f testFabric) GetFabricClient() defangv1connect.FabricControllerClient { return f.ctrl }
+
+func (f testFabric) ListDeployments(ctx context.Context, req *defangv1.ListDeploymentsRequest) (*defangv1.ListDeploymentsResponse, error) {
+	resp, err := f.ctrl.ListDeployments(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
 }
 
 func (p fabricTestProvider) GetServices(ctx context.Context, req *defangv1.GetServicesRequest) (*defangv1.GetServicesResponse, error) {

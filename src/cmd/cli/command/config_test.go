@@ -2,18 +2,14 @@ package command
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/DefangLabs/defang/src/pkg/auth"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/session"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
-	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 )
 
 func resetConfigSetFlags() {
@@ -46,8 +42,6 @@ func TestConfigSetFlagConflicts(t *testing.T) {
 	}
 	t.Cleanup(func() { session.NewProvider = origNewProvider })
 
-	mockService := &mockFabricService{}
-	_, handler := defangv1connect.NewFabricControllerHandler(mockService)
 	t.Chdir("../../../../src/testdata/sanity")
 
 	// Set up environment variables for --env tests
@@ -65,27 +59,6 @@ func TestConfigSetFlagConflicts(t *testing.T) {
 		t.Fatalf("failed to create bad env file: %v", err)
 	}
 	longValue := strings.Repeat("s3cr3t", 50) // longer than a file name may be
-
-	userinfoServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/userinfo" {
-			t.Fatalf("unexpected path %q", r.URL.Path)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{
-			"allTenants":[{"id":"default","name":"Default Workspace"}],
-			"userinfo":{"email":"cli@example.com","name":"CLI Tester"}
-		}`))
-	}))
-	t.Cleanup(userinfoServer.Close)
-
-	openAuthClient := auth.OpenAuthClient
-	t.Cleanup(func() {
-		auth.OpenAuthClient = openAuthClient
-	})
-	auth.OpenAuthClient = auth.NewClient("testclient", userinfoServer.URL)
-
-	server := httptest.NewServer(handler)
-	t.Cleanup(server.Close)
 
 	testCases := []struct {
 		name        string
@@ -200,7 +173,7 @@ func TestConfigSetFlagConflicts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Cleanup(resetConfigSetFlags)
 
-			err := testCommand(t, tc.args, server.URL)
+			err := testCommand(t, tc.args)
 
 			if tc.expectedErr != "" {
 				if err == nil {

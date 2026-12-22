@@ -39,7 +39,7 @@ func (m *MockSetConfigCLI) Connect(ctx context.Context, fabricAddr string) (clie
 	}
 	if m.ReturnedGrpcClient == nil {
 		// Return a non-nil client to avoid nil pointer issues
-		m.ReturnedGrpcClient = &client.GrpcClient{}
+		m.ReturnedGrpcClient = client.LocalFabric{}
 	}
 	return m.ReturnedGrpcClient, nil
 }
@@ -190,7 +190,7 @@ func TestHandleSetConfig(t *testing.T) {
 			requestArgs:          map[string]interface{}{"name": testConfigName, "value": testValue},
 			mockCLI:              &MockSetConfigCLI{ConnectError: errors.New("connection failed")},
 			expectedError:        true,
-			errorMessage:         "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
+			errorMessage:         "connection failed",
 			expectedConnectCalls: true,
 		},
 		{

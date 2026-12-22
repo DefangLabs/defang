@@ -7,7 +7,6 @@ import (
 
 	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
-	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 )
 
 // ErrLocalFabric is returned by LocalFabric for calls that need a Defang-hosted backend.
@@ -18,18 +17,37 @@ var ErrLocalFabric = errors.New("not available without a Defang account")
 // account only. Backend-only calls fail with ErrLocalFabric; those that only
 // record state (PutDeployment, Track) are no-ops. Recipes are expected to be
 // served locally by wrapping it with NewLocalRecipes.
-type LocalFabric struct{}
+type LocalFabric struct {
+	// Tenant is the label sent to the CD as DEFANG_ORG; see TenantFromEnv.
+	Tenant  types.TenantLabel
+	segment segmentTracker
+}
+
+// NewLocalFabric returns a LocalFabric for the given tenant label.
+func NewLocalFabric(tenant types.TenantLabel) LocalFabric {
+	anonID := GetAnonID()
+	return LocalFabric{
+		Tenant:  tenant,
+		segment: newSegmentTracker(anonID, "", types.TenantNameOrID(tenant)),
+	}
+}
+
+// TenantFromEnv returns the tenant label (DEFANG_ORG) for this run. There is no
+// backend to ask any more: DEFANG_ORG overrides it; in GitHub Actions it is the
+// GitHub organization or user that owns the repository; otherwise it is empty.
+func TenantFromEnv() types.TenantLabel {
+	if org := os.Getenv("DEFANG_ORG"); org != "" {
+		return types.TenantLabel(org)
+	}
+	return types.TenantLabel(os.Getenv("GITHUB_REPOSITORY_OWNER"))
+}
 
 var _ FabricClient = LocalFabric{}
-
-func (LocalFabric) AgreeToS(context.Context) error { return nil }
 
 // CanIUse only knows the CD image from DEFANG_CD_IMAGE; there is no backend to ask for the latest one.
 func (LocalFabric) CanIUse(context.Context, *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error) {
 	return &defangv1.CanIUseResponse{CdImage: os.Getenv("DEFANG_CD_IMAGE")}, nil
 }
-
-func (LocalFabric) CheckLoginAndToS(context.Context) error { return nil }
 
 func (LocalFabric) CreateDelegateSubdomainZone(context.Context, *defangv1.DelegateSubdomainZoneRequest) (*defangv1.DelegateSubdomainZoneResponse, error) {
 	return nil, ErrLocalFabric
@@ -47,15 +65,11 @@ func (LocalFabric) GetDelegateSubdomainZone(context.Context, *defangv1.GetDelega
 	return nil, ErrLocalFabric
 }
 
-func (LocalFabric) GetFabricClient() defangv1connect.FabricControllerClient { return nil }
-
 func (LocalFabric) GetRecipe(context.Context, *defangv1.GetRecipeRequest) (*defangv1.GetRecipeResponse, error) {
 	return nil, ErrLocalFabric
 }
 
-func (LocalFabric) GetRequestedTenant() types.TenantNameOrID { return types.TenantUnset }
-
-func (LocalFabric) GetTenantName() types.TenantLabel { return "" }
+func (l LocalFabric) GetTenantName() types.TenantLabel { return l.Tenant }
 
 func (LocalFabric) ListDeployments(context.Context, *defangv1.ListDeploymentsRequest) (*defangv1.ListDeploymentsResponse, error) {
 	return &defangv1.ListDeploymentsResponse{}, nil
@@ -75,14 +89,6 @@ func (LocalFabric) PutRecipe(context.Context, *defangv1.PutRecipeRequest) error 
 	return ErrLocalFabric
 }
 
-func (LocalFabric) RevokeToken(context.Context) error { return nil }
-
-func (LocalFabric) Token(context.Context, *defangv1.TokenRequest) (*defangv1.TokenResponse, error) {
-	return nil, ErrLocalFabric
-}
-
-func (LocalFabric) Track(string, ...Property) error { return nil }
-
-func (LocalFabric) WhoAmI(context.Context) (*defangv1.WhoAmIResponse, error) {
-	return nil, ErrLocalFabric
+func (l LocalFabric) Track(event string, props ...Property) error {
+	return l.segment.Track(event, props...)
 }

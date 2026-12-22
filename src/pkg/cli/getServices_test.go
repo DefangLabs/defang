@@ -13,7 +13,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/term"
-	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 	"github.com/stretchr/testify/assert"
@@ -72,7 +71,7 @@ func TestPrintServices(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	url := strings.TrimPrefix(server.URL, "http://")
-	grpcClient := Connect(url, types.TenantUnset)
+	grpcClient := connectTestFabric(url)
 	provider := fabricTestProvider{fabric: grpcClient}
 
 	t.Run("no services", func(t *testing.T) {

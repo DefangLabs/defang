@@ -25,11 +25,10 @@ var configCmd = &cobra.Command{
 }
 
 var configSetCmd = &cobra.Command{
-	Use:         "create CONFIG [file|-] | CONFIG...", // like Docker
-	Annotations: authNeededForPlayground,
-	Args:        cobra.MinimumNArgs(0), // Allow 0 args when using --env-file, or multiple configs
-	Aliases:     []string{"set", "add", "put"},
-	Short:       "Adds or updates a sensitive config value",
+	Use:     "create CONFIG [file|-] | CONFIG...", // like Docker
+	Args:    cobra.MinimumNArgs(0),                // Allow 0 args when using --env-file, or multiple configs
+	Aliases: []string{"set", "add", "put"},
+	Short:   "Adds or updates a sensitive config value",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fromEnv, _ := cmd.Flags().GetBool("env")
 		random, _ := cmd.Flags().GetBool("random")
@@ -191,11 +190,10 @@ var configSetCmd = &cobra.Command{
 }
 
 var configDeleteCmd = &cobra.Command{
-	Use:         "rm CONFIG...", // like Docker
-	Annotations: authNeededForPlayground,
-	Args:        cobra.MinimumNArgs(1),
-	Aliases:     []string{"del", "delete", "remove"},
-	Short:       "Removes one or more config values",
+	Use:     "rm CONFIG...", // like Docker
+	Args:    cobra.MinimumNArgs(1),
+	Aliases: []string{"del", "delete", "remove"},
+	Short:   "Removes one or more config values",
 	RunE: func(cmd *cobra.Command, names []string) error {
 		session, err := newCommandSession(cmd)
 		if err != nil {
@@ -223,11 +221,10 @@ var configDeleteCmd = &cobra.Command{
 }
 
 var configListCmd = &cobra.Command{
-	Use:         "ls", // like Docker
-	Annotations: authNeededForPlayground,
-	Args:        cobra.NoArgs,
-	Aliases:     []string{"list"},
-	Short:       "List configs",
+	Use:     "ls", // like Docker
+	Args:    cobra.NoArgs,
+	Aliases: []string{"list"},
+	Short:   "List configs",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 		session, err := newCommandSession(cmd)
@@ -244,11 +241,10 @@ var configListCmd = &cobra.Command{
 }
 
 var configResolveCmd = &cobra.Command{
-	Use:         "resolve",
-	Annotations: authNeededForPlayground,
-	Args:        cobra.NoArgs,
-	Aliases:     []string{"final"},
-	Short:       "Show the final resolved environment for the project",
+	Use:     "resolve",
+	Args:    cobra.NoArgs,
+	Aliases: []string{"final"},
+	Short:   "Show the final resolved environment for the project",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 		session, err := newCommandSession(cmd)

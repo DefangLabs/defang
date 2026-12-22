@@ -33,7 +33,7 @@ func (m *MockDestroyCLI) Connect(ctx context.Context, fabricAddr string) (client
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockDestroyCLI) NewProvider(ctx context.Context, providerId client.ProviderID, grpcClient client.FabricClient, stack string) (client.Provider, error) {
@@ -100,7 +100,7 @@ func TestHandleDestroyTool(t *testing.T) {
 			setupMock: func(m *MockDestroyCLI) {
 				m.ConnectError = errors.New("connection failed")
 			},
-			expectedError: "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
+			expectedError: "connection failed",
 		},
 		{
 			name:       "load_project_name_error",
