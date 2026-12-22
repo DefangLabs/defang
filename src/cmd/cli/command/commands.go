@@ -7,7 +7,6 @@ import (
 	"os"
 	"regexp"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg"
@@ -19,19 +18,12 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/dryrun"
 	"github.com/DefangLabs/defang/src/pkg/elicitations"
 	"github.com/DefangLabs/defang/src/pkg/github"
-	"github.com/DefangLabs/defang/src/pkg/login"
 	"github.com/DefangLabs/defang/src/pkg/mcp"
-	"github.com/DefangLabs/defang/src/pkg/scope"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/track"
-	"github.com/DefangLabs/defang/src/pkg/types"
 	"github.com/spf13/cobra"
 )
-
-const authNeeded = "auth-needed" // annotation to indicate that a command needs authorization
-var authNeededAlways = map[string]string{authNeeded: ""}
-var authNeededForPlayground = map[string]string{authNeeded: "playground"} // request login only if invoked for Playground
 
 var P = track.P
 
@@ -144,9 +136,11 @@ func SetupCommands(version string) {
 		}
 		return completions, cobra.ShellCompDirectiveNoFileComp
 	})
-	RootCmd.PersistentFlags().StringVar(&global.FabricAddr, "cluster", global.FabricAddr, "Defang cluster to connect to")
-	RootCmd.PersistentFlags().MarkHidden("cluster") // only for Defang use
-	RootCmd.PersistentFlags().Var(&global.TenantSelection, "workspace", "workspace to use")
+	// Defang no longer has a backend or workspaces; keep the old flags so existing scripts don't break.
+	for _, name := range []string{"cluster", "workspace"} {
+		RootCmd.PersistentFlags().String(name, "", "ignored")
+		RootCmd.PersistentFlags().MarkDeprecated(name, "Defang no longer has a hosted backend; this flag is ignored")
+	}
 	RootCmd.PersistentFlags().VarP(&global.Stack.Provider, "provider", "P", fmt.Sprintf(`bring-your-own-cloud provider; one of %v`, client.ByocProviders()))
 	RootCmd.RegisterFlagCompletionFunc("provider", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		var completions []cobra.Completion
@@ -190,26 +184,8 @@ func SetupCommands(version string) {
 	cdCmd.AddCommand(cdInstallCmd)
 	cdCmd.AddCommand(cdCloudformationCmd)
 
-	// Eula command
-	tosCmd.Flags().Bool("agree-tos", false, "agree to the Defang terms of service")
-	RootCmd.AddCommand(tosCmd)
-
 	// Upgrade command
 	RootCmd.AddCommand(upgradeCmd)
-
-	// Token command
-	tokenCmd.Flags().Duration("expires", 24*time.Hour, "validity duration of the token")
-	tokenCmd.Flags().Bool("save", false, "save the token as the current Defang credential instead of printing it")
-	tokenCmd.Flags().String("scope", "", fmt.Sprintf("scope of the token; one of %v (required)", scope.All())) // TODO: make it an Option
-	_ = tokenCmd.MarkFlagRequired("scope")
-	tokenCmd.RegisterFlagCompletionFunc("scope", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		var completions []cobra.Completion
-		for _, s := range scope.All() {
-			completions = append(completions, s.String())
-		}
-		return completions, cobra.ShellCompDirectiveNoFileComp
-	})
-	RootCmd.AddCommand(tokenCmd)
 
 	// Login Command
 	// loginCmd.Flags().Bool("skip-prompt", false, "skip the login prompt if already logged in"); TODO: Implement this
@@ -217,9 +193,6 @@ func SetupCommands(version string) {
 
 	// Whoami Command
 	RootCmd.AddCommand(whoamiCmd)
-
-	// Workspace Command
-	RootCmd.AddCommand(workspaceCmd)
 
 	// Logout Command
 	RootCmd.AddCommand(logoutCmd)
@@ -377,10 +350,10 @@ var RootCmd = &cobra.Command{
 
 		ec.SetSupported(global.Interactive())
 
-		// Create a temporary gRPC client for tracking events before login
-		track.Tracker = cli.Connect(global.FabricAddr, global.TenantSelection)
+		// There is no backend to log in to: the client only serves what can be answered locally.
+		global.Client = withLocalRecipes(client.NewLocalFabric(client.TenantFromEnv()))
+		track.Tracker = global.Client
 
-		ctx := cmd.Context()
 		term.SetDebug(global.Debug)
 
 		// Use "defer" to track any errors that occur during the command.
@@ -406,51 +379,10 @@ var RootCmd = &cobra.Command{
 			}
 		}
 
-		requestedTenant := global.TenantSelection
-		if isWorkspaceListCommand(cmd) {
-			// `workspace ls` exists to discover workspaces, including ones other than the
-			// access token's own; it reconciles the actual current workspace itself via
-			// WhoAmI, so a mismatch here must not be treated as an error.
-			requestedTenant = types.TenantUnset
-		}
-		var fabric client.FabricClient
-		fabric, err = cli.ConnectWithTenant(ctx, global.FabricAddr, requestedTenant)
-		global.Client = withLocalRecipes(fabric)
-		if err != nil {
-			switch connect.CodeOf(err) {
-			case connect.CodeUnauthenticated:
-				term.Debug("Using existing token failed; continuing to allow login/ToS flow:", err)
-			case connect.CodeUnavailable:
-				if _, ok := cmd.Annotations[authNeeded]; ok {
-					return err
-				}
-				// Commands like compose config must also work offline; they treat Fabric calls as best-effort.
-				term.Debug("Unable to reach Fabric; continuing without it:", err)
-			default:
-				return err
-			}
-		}
+		// In GitHub Actions, `defang login` stored an OIDC token for the cloud SDKs to use.
+		client.UseStoredWebIdentityToken()
 
-		track.Tracker = global.Client // update tracker with the real client
-
-		// Check if we are correctly logged in, but only if the command needs authorization
-		if when, ok := cmd.Annotations[authNeeded]; !ok {
-			return nil
-		} else if when == "playground" {
-			// Only need to be logged in for Playground, ie. no explicit BYOC provider (note that stack file hasn't been loaded yet)
-			if global.Stack.Provider != client.ProviderAuto {
-				return nil
-			}
-		}
-
-		if global.NonInteractive {
-			err = global.Client.CheckLoginAndToS(ctx)
-		} else {
-			global.Client, err = login.InteractiveRequireLoginAndToS(ctx, global.Client, global.FabricAddr)
-			global.Client = withLocalRecipes(global.Client)
-		}
-
-		return err
+		return nil
 	},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cmd.Help()
@@ -464,10 +396,6 @@ func newLoaderForCommand(cmd *cobra.Command) *compose.Loader {
 
 func isCompletionCommand(cmd *cobra.Command) bool {
 	return cmd.Name() == cobra.ShellCompRequestCmd || (cmd.Parent() != nil && cmd.Parent().Name() == "completion")
-}
-
-func isWorkspaceListCommand(cmd *cobra.Command) bool {
-	return cmd.Name() == "workspace" || (cmd.Parent() != nil && cmd.Parent().Name() == "workspace")
 }
 
 func canIUseProvider(ctx context.Context, provider client.Provider, projectName string, serviceCount int, allowUpgrade bool) error {

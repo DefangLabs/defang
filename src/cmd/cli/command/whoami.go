@@ -8,10 +8,9 @@ import (
 )
 
 var whoamiCmd = &cobra.Command{
-	Use:         "whoami",
-	Args:        cobra.NoArgs,
-	Short:       "Show the current user",
-	Annotations: authNeededAlways,
+	Use:   "whoami",
+	Args:  cobra.NoArgs,
+	Short: "Show the current cloud account",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 
@@ -27,26 +26,11 @@ var whoamiCmd = &cobra.Command{
 			provider = session.Provider
 		}
 
-		data, err := cli.FetchAccountInfo(ctx, global.Client, provider, global.FabricAddr, global.TenantSelection, global.HasTty)
-		if err != nil {
-			return err
-		}
+		data := cli.Whoami(ctx, global.Client, provider)
 
-		if !global.Verbose {
-			data.Tenant = ""
-			data.TenantID = ""
-		}
-
-		cols := []string{
-			"Workspace",
-			"SubscriberTier",
-			"Name",
-			"Email",
-			"Provider",
-			"Region",
-		}
+		cols := []string{"Provider", "Region"}
 		if global.Verbose {
-			cols = append(cols, "Tenant", "TenantID")
+			cols = append(cols, "Tenant")
 		}
 		return term.Table(data, cols...)
 	},

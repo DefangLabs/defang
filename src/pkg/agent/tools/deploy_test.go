@@ -53,13 +53,13 @@ type MockDeployCLI struct {
 func (m *MockDeployCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("Connect(%s)", fabricAddr))
 	if m.ConnectError != nil {
-		return &client.GrpcClient{}, m.ConnectError
+		return client.LocalFabric{}, m.ConnectError
 	}
 	if m.Client != nil {
 		return m.Client, nil
 	}
 	// Return a base GrpcClient - we need to handle Track method differently
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockDeployCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabric client.FabricClient, stack string) (client.Provider, error) {
@@ -125,7 +125,7 @@ func TestHandleDeployTool(t *testing.T) {
 				m.Project = &compose.Project{Name: "test-project"}
 				m.ConnectError = errors.New("connection failed")
 			},
-			expectedError: "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
+			expectedError: "connection failed",
 		},
 		{
 			name: "compose_up_error",

@@ -32,7 +32,7 @@ func (m *MockListConfigCLI) Connect(ctx context.Context, fabricAddr string) (cli
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockListConfigCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabric client.FabricClient, stack string) (client.Provider, error) {
@@ -70,7 +70,7 @@ func TestHandleListConfigTool(t *testing.T) {
 			setupMock: func(m *MockListConfigCLI) {
 				m.ConnectError = errors.New("connection failed")
 			},
-			expectedError: "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
+			expectedError: "connection failed",
 		},
 		{
 			name:       "load_project_name_error",

@@ -8,7 +8,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
-	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -54,7 +53,7 @@ func TestDestroy(t *testing.T) {
 
 	ctx := t.Context()
 	url := strings.TrimPrefix(server.URL, "http://")
-	grpcClient := Connect(url, types.TenantUnset)
+	grpcClient := connectTestFabric(url)
 	fabric := fabricTestProvider{fabric: grpcClient}
 
 	resp, err := fabric.CdCommand(ctx, client.CdCommandRequest{Command: "destroy", Project: "test-project"})

@@ -10,11 +10,9 @@ var logoutCmd = &cobra.Command{
 	Use:     "logout",
 	Args:    cobra.NoArgs,
 	Aliases: []string{"logoff", "revoke"},
-	Short:   "Log out",
+	Short:   "Remove credentials stored by `defang login`",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if err := cli.Logout(cmd.Context(), global.Client, global.FabricAddr); err != nil {
-			return err
-		}
+		cli.Logout()
 		term.Info("Successfully logged out")
 		return nil
 	},

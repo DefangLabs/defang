@@ -9,7 +9,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
 	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
-	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
@@ -26,7 +25,7 @@ func localRecipes(fabric client.FabricClient, project *compose.Project) client.F
 }
 
 type StackConfig struct {
-	FabricAddr string
+	FabricAddr string // unused: there is no Defang backend to connect to
 	Stack      *stacks.Parameters
 }
 
@@ -50,18 +49,10 @@ func (DefaultToolCLI) ListConfig(ctx context.Context, provider client.Provider, 
 	return provider.ListConfig(ctx, req)
 }
 
+// Connect returns the local FabricClient: there is no Defang backend to connect to,
+// so fabricAddr is ignored.
 func (DefaultToolCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
-	if client.GetExistingToken(client.NormalizeHost(fabricAddr)) == "" {
-		// Not logged in: don't contact the backend or prompt for a login.
-		return client.LocalFabric{}, nil
-	}
-	// TODO: add workspace support to the MCP server
-	// The tenant label comes from the backend and is part of the CD's resource names.
-	fabric, err := cli.ConnectWithTenant(ctx, fabricAddr, types.TenantUnset)
-	if err != nil {
-		return nil, err
-	}
-	return fabric, nil
+	return client.NewLocalFabric(client.TenantFromEnv()), nil
 }
 
 func (DefaultToolCLI) ComposeUp(ctx context.Context, fabric client.FabricClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {

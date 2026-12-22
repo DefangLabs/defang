@@ -57,8 +57,7 @@ var mcpServerCmd = &cobra.Command{
 		// Create a new MCP server
 		term.Debug("Creating MCP server")
 		s, err := mcp.NewDefangMCPServer(RootCmd.Version, mcpClient, tools.DefaultToolCLI{}, mcp.StackConfig{
-			FabricAddr: global.FabricAddr,
-			Stack:      &global.Stack,
+			Stack: &global.Stack,
 		})
 		if err != nil {
 			return fmt.Errorf("failed to create MCP server: %w", err)

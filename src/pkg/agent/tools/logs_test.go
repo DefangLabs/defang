@@ -22,7 +22,7 @@ type mockLogsCLI struct {
 
 func (m *mockLogsCLI) Connect(context.Context, string) (client.FabricClient, error) {
 	m.callLog = append(m.callLog, "Connect")
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *mockLogsCLI) NewProvider(context.Context, client.ProviderID, client.FabricClient, string) (client.Provider, error) {

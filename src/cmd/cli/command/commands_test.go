@@ -5,24 +5,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
+	"google.golang.org/protobuf/proto"
 	"os"
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
-	"github.com/DefangLabs/defang/src/pkg/auth"
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/client/byoc/aws"
 	awsdriver "github.com/DefangLabs/defang/src/pkg/clouds/aws"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
-	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/spf13/cobra"
-	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type MockSsmClient struct {
@@ -39,217 +34,15 @@ func (m *MockSsmClient) DeleteParameters(ctx context.Context, params *ssm.Delete
 	}, nil
 }
 
-type mockFabricService struct {
-	defangv1connect.UnimplementedFabricControllerHandler
-	canIUseIsCalled bool
-	tenantId        string
-	tokenRequest    *defangv1.TokenRequest
-}
-
-func (m *mockFabricService) CanIUse(ctx context.Context, canUseReq *connect.Request[defangv1.CanIUseRequest]) (*connect.Response[defangv1.CanIUseResponse], error) {
-	m.canIUseIsCalled = true
-	return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("no access to use aws provider"))
-}
-
-func (m *mockFabricService) GetVersion(context.Context, *connect.Request[emptypb.Empty]) (*connect.Response[defangv1.Version], error) {
-	return connect.NewResponse(&defangv1.Version{
-		Fabric: "0.0.0-test",
-		CliMin: "0.0.0-test",
-	}), nil
-}
-
-func (m *mockFabricService) CheckToS(context.Context, *connect.Request[emptypb.Empty]) (*connect.Response[emptypb.Empty], error) {
-	return connect.NewResponse(&emptypb.Empty{}), nil
-}
-
-func (m *mockFabricService) Token(_ context.Context, req *connect.Request[defangv1.TokenRequest]) (*connect.Response[defangv1.TokenResponse], error) {
-	m.tokenRequest = req.Msg
-	return connect.NewResponse(&defangv1.TokenResponse{AccessToken: "defang_generated"}), nil
-}
-
-func (m *mockFabricService) WhoAmI(context.Context, *connect.Request[emptypb.Empty]) (*connect.Response[defangv1.WhoAmIResponse], error) {
-	return connect.NewResponse(&defangv1.WhoAmIResponse{
-		Tenant:            m.tenantId,
-		TenantId:          m.tenantId,
-		ProviderAccountId: "default",
-		Region:            "us-test-2",
-		Tier:              defangv1.SubscriptionTier_HOBBY,
-	}), nil
-}
-
-func (m *mockFabricService) GetSelectedProvider(context.Context, *connect.Request[defangv1.GetSelectedProviderRequest]) (*connect.Response[defangv1.GetSelectedProviderResponse], error) {
-	return connect.NewResponse(&defangv1.GetSelectedProviderResponse{
-		Provider: defangv1.Provider_AWS,
-	}), nil
-}
-
-func (m *mockFabricService) SetSelectedProvider(context.Context, *connect.Request[defangv1.SetSelectedProviderRequest]) (*connect.Response[emptypb.Empty], error) {
-	return connect.NewResponse(&emptypb.Empty{}), nil
-}
-
-func (m *mockFabricService) PutSecret(context.Context, *connect.Request[defangv1.PutConfigRequest]) (*connect.Response[emptypb.Empty], error) {
-	return connect.NewResponse(&emptypb.Empty{}), nil
-}
-
-func (m *mockFabricService) ListDeployments(context.Context, *connect.Request[defangv1.ListDeploymentsRequest]) (*connect.Response[defangv1.ListDeploymentsResponse], error) {
-	return connect.NewResponse(&defangv1.ListDeploymentsResponse{
-		Deployments: []*defangv1.Deployment{
-			{
-				Stack:    "beta",
-				Provider: defangv1.Provider_AWS,
-				Mode:     defangv1.DeploymentMode_DEVELOPMENT,
-			},
-		},
-	}), nil
-}
-
-func (m *mockFabricService) GetDefaultStack(context.Context, *connect.Request[defangv1.GetDefaultStackRequest]) (*connect.Response[defangv1.GetStackResponse], error) {
-	return connect.NewResponse(&defangv1.GetStackResponse{
-		Stack: &defangv1.Stack{
-			Name:      "default",
-			Project:   "default-project",
-			StackFile: []byte("DEFANG_PROVIDER=defang\n"),
-		},
-	}), nil
-}
-
 func TestMain(m *testing.M) {
 	SetupCommands("0.0.0-test")
 	os.Exit(m.Run())
 }
 
-func testCommand(t *testing.T, args []string, fabricAddr string) error {
+func testCommand(t *testing.T, args []string) error {
 	t.Helper()
-	if fabricAddr != "" {
-		args = append(args, "--cluster", strings.TrimPrefix(fabricAddr, "http://"))
-	}
 	RootCmd.SetArgs(args)
 	return RootCmd.ExecuteContext(context.Background()) // t.Context() only works for first test?
-}
-
-func TestCommandGates(t *testing.T) {
-	mockService := &mockFabricService{}
-	_, handler := defangv1connect.NewFabricControllerHandler(mockService)
-	t.Chdir("../../../../src/testdata/sanity")
-
-	userinfoServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/userinfo" {
-			t.Fatalf("unexpected path %q", r.URL.Path)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{
-			"allTenants":[{"id":"default","name":"Default Workspace"}],
-			"userinfo":{"email":"cli@example.com","name":"CLI Tester"}
-		}`))
-	}))
-	t.Cleanup(userinfoServer.Close)
-
-	openAuthClient := auth.OpenAuthClient
-	t.Cleanup(func() {
-		auth.OpenAuthClient = openAuthClient
-	})
-	auth.OpenAuthClient = auth.NewClient("testclient", userinfoServer.URL)
-	t.Setenv("DEFANG_ACCESS_TOKEN", "token-123")
-	t.Setenv("AWS_REGION", "us-test-1")
-
-	server := httptest.NewServer(handler)
-	t.Cleanup(server.Close)
-
-	testData := []struct {
-		name                string
-		command             []string
-		expectCanIUseCalled bool
-	}{
-		{
-			name:                "compose up - aws - no access",
-			command:             []string{"compose", "up", "--provider=aws", "--dry-run"},
-			expectCanIUseCalled: true,
-		},
-		{
-			name:                "compose down - aws - no access",
-			command:             []string{"compose", "down", "--provider=aws", "--project-name=myproj", "--dry-run"},
-			expectCanIUseCalled: true,
-		},
-		{
-			name:                "config set - aws - allowed",
-			command:             []string{"config", "set", "var", "--project-name=app", "--provider=aws", "--dry-run"},
-			expectCanIUseCalled: false,
-		},
-		{
-			name:                "whoami - allowed",
-			command:             []string{"whoami", "--provider=aws", "--dry-run"},
-			expectCanIUseCalled: false,
-		},
-	}
-
-	prevSts, prevSsm, prevS3 := awsdriver.NewStsFromConfig, awsdriver.NewSsmFromConfig, awsdriver.NewS3FromConfig
-	t.Cleanup(func() {
-		awsdriver.NewStsFromConfig = prevSts
-		awsdriver.NewSsmFromConfig = prevSsm
-		awsdriver.NewS3FromConfig = prevS3
-	})
-	awsdriver.NewStsFromConfig = func(aws.Config) awsdriver.StsClientAPI { return &awsdriver.MockStsClientAPI{} }
-	awsdriver.NewSsmFromConfig = func(aws.Config) awsdriver.SsmParametersAPI { return &MockSsmClient{} }
-	awsdriver.NewS3FromConfig = func(aws.Config) awsdriver.S3GetObjectAPI { return &awsdriver.MockS3ClientAPI{} }
-	t.Setenv("DEFANG_CD_BUCKET", "test-bucket") // skip FillOutputs in GetProjectUpdate
-
-	for _, tt := range testData {
-		t.Run(tt.name, func(t *testing.T) {
-			mockService.canIUseIsCalled = false
-
-			err := testCommand(t, tt.command, server.URL)
-
-			if tt.expectCanIUseCalled != mockService.canIUseIsCalled {
-				t.Errorf("unexpected canIUse: expected usage: %t", tt.expectCanIUseCalled)
-			}
-
-			if err != nil {
-				if tt.expectCanIUseCalled && err.Error() != "resource_exhausted: no access to use aws provider" {
-					t.Errorf("expected \"no access\" error - got: %v", err.Error())
-				}
-			}
-		})
-	}
-}
-
-type MockFabricControllerClient struct {
-	defangv1connect.FabricControllerClient
-	canIUseResponse defangv1.CanIUseResponse
-	savedProvider   map[string]defangv1.Provider
-}
-
-func (m *MockFabricControllerClient) CanIUse(context.Context, *connect.Request[defangv1.CanIUseRequest]) (*connect.Response[defangv1.CanIUseResponse], error) {
-	return connect.NewResponse(&m.canIUseResponse), nil
-}
-
-func (m *MockFabricControllerClient) GetServices(context.Context, *connect.Request[defangv1.GetServicesRequest]) (*connect.Response[defangv1.GetServicesResponse], error) {
-	return connect.NewResponse(&defangv1.GetServicesResponse{}), nil
-}
-
-func (m *MockFabricControllerClient) GetSelectedProvider(ctx context.Context, req *connect.Request[defangv1.GetSelectedProviderRequest]) (*connect.Response[defangv1.GetSelectedProviderResponse], error) {
-	return connect.NewResponse(&defangv1.GetSelectedProviderResponse{
-		Provider: m.savedProvider[req.Msg.Project],
-	}), nil
-}
-
-func (m *MockFabricControllerClient) SetSelectedProvider(ctx context.Context, req *connect.Request[defangv1.SetSelectedProviderRequest]) (*connect.Response[emptypb.Empty], error) {
-	if m.savedProvider == nil {
-		m.savedProvider = make(map[string]defangv1.Provider)
-	}
-	m.savedProvider[req.Msg.Project] = req.Msg.Provider
-	return connect.NewResponse(&emptypb.Empty{}), nil
-}
-
-func (m *MockFabricControllerClient) ListDeployments(ctx context.Context, req *connect.Request[defangv1.ListDeploymentsRequest]) (*connect.Response[defangv1.ListDeploymentsResponse], error) {
-	return connect.NewResponse(&defangv1.ListDeploymentsResponse{
-		Deployments: []*defangv1.Deployment{},
-	}), nil
-}
-
-func (m *MockFabricControllerClient) ListStacks(ctx context.Context, req *connect.Request[defangv1.ListStacksRequest]) (*connect.Response[defangv1.ListStacksResponse], error) {
-	return connect.NewResponse(&defangv1.ListStacksResponse{
-		Stacks: []*defangv1.Stack{},
-	}), nil
 }
 
 type FakeStdin struct {
@@ -359,11 +152,7 @@ func (m *mockStackManager) Create(params stacks.Parameters) (string, error) {
 func TestNewProvider(t *testing.T) {
 	t.Setenv("AWS_REGION", "us-test-1")
 
-	mockClient := client.GrpcClient{}
-	mockCtrl := &MockFabricControllerClient{
-		canIUseResponse: defangv1.CanIUseResponse{},
-	}
-	mockClient.SetFabricClient(mockCtrl)
+	mockCtrl := &canIUseFabric{}
 	oldRootCmd, oldClient := RootCmd, global.Client
 	global.Stack = stacks.Parameters{}
 	t.Cleanup(func() {
@@ -371,7 +160,7 @@ func TestNewProvider(t *testing.T) {
 		global.Client = oldClient
 		global.Stack = stacks.Parameters{}
 	})
-	global.Client = &mockClient
+	global.Client = mockCtrl
 
 	ctx := t.Context()
 
@@ -510,8 +299,8 @@ func TestAuthenticateProvider(t *testing.T) {
 
 func TestErrIfStackAndProvider(t *testing.T) {
 	// RootCmd is wired up by TestMain via SetupCommands, so exercise its real flags.
-	stackFlag := RootCmd.Flags().Lookup("stack")
-	providerFlag := RootCmd.Flags().Lookup("provider")
+	stackFlag := RootCmd.PersistentFlags().Lookup("stack")
+	providerFlag := RootCmd.PersistentFlags().Lookup("provider")
 	if stackFlag == nil || providerFlag == nil {
 		t.Fatal("expected --stack and --provider to be registered on RootCmd")
 	}
@@ -565,39 +354,12 @@ func TestProviderFlagDeprecated(t *testing.T) {
 	}
 }
 
-func TestFabricUnreachable(t *testing.T) {
-	t.Chdir("../../../../src/testdata/sanity")
-	t.Setenv("DEFANG_ACCESS_TOKEN", "token-123")
+// canIUseFabric is a FabricClient that answers CanIUse with a configurable response.
+type canIUseFabric struct {
+	client.LocalFabric
+	canIUseResponse defangv1.CanIUseResponse
+}
 
-	// A closed server refuses connections, like being offline
-	server := httptest.NewServer(http.NotFoundHandler())
-	server.Close()
-
-	tests := []struct {
-		name    string
-		command []string
-		wantErr bool
-	}{
-		{
-			name:    "compose config works offline",
-			command: []string{"compose", "config", "--provider=aws", "--non-interactive"},
-		},
-		{
-			name:    "whoami needs Fabric",
-			command: []string{"whoami", "--non-interactive"},
-			wantErr: true,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := testCommand(t, tt.command, server.URL)
-			if tt.wantErr {
-				if connect.CodeOf(err) != connect.CodeUnavailable {
-					t.Errorf("expected unavailable error, got %v", err)
-				}
-			} else if err != nil {
-				t.Errorf("unexpected error: %v", err)
-			}
-		})
-	}
+func (f *canIUseFabric) CanIUse(context.Context, *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error) {
+	return proto.Clone(&f.canIUseResponse).(*defangv1.CanIUseResponse), nil
 }
