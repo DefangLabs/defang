@@ -335,6 +335,8 @@ type mockMigratingProvider struct {
 func (m *mockMigratingProvider) MigrateCDImage(string) (string, bool) { return m.image, m.ok }
 
 func TestCanIUseProviderMigratesCDImage(t *testing.T) {
+	t.Setenv("DEFANG_CD_IMAGE", "")
+	t.Setenv("DEFANG_PULUMI_VERSION", "")
 	const prev = "registry/cd@sha256:old"
 	tests := []struct {
 		name     string
