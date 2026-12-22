@@ -16,24 +16,23 @@ import (
 // MockSetConfigCLI implements CLIInterface for testing
 type MockSetConfigCLI struct {
 	CLIInterface
-	ConnectError             error
-	LoadProjectNameError     error
-	ConfigSetError           error
-	InteractiveLoginMCPError error
-	ConnectCalled            bool
-	NewProviderCalled        bool
-	LoadProjectNameCalled    bool
-	ConfigSetCalled          bool
-	ReturnedGrpcClient       *client.GrpcClient
-	ReturnedProvider         client.Provider
-	ReturnedProjectName      string
-	ConfigSetProjectName     string
-	ConfigSetProvider        client.Provider
-	ConfigSetName            string
-	ConfigSetValue           string
+	ConnectError          error
+	LoadProjectNameError  error
+	ConfigSetError        error
+	ConnectCalled         bool
+	NewProviderCalled     bool
+	LoadProjectNameCalled bool
+	ConfigSetCalled       bool
+	ReturnedGrpcClient    client.FabricClient
+	ReturnedProvider      client.Provider
+	ReturnedProjectName   string
+	ConfigSetProjectName  string
+	ConfigSetProvider     client.Provider
+	ConfigSetName         string
+	ConfigSetValue        string
 }
 
-func (m *MockSetConfigCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
+func (m *MockSetConfigCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	m.ConnectCalled = true
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
@@ -86,13 +85,6 @@ func (m *MockSetConfigCLI) ConfigSet(ctx context.Context, projectName string, pr
 	m.ConfigSetName = name
 	m.ConfigSetValue = value
 	return m.ConfigSetError
-}
-
-func (m *MockSetConfigCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	if m.InteractiveLoginMCPError != nil {
-		return m.InteractiveLoginMCPError
-	}
-	return nil
 }
 
 func TestHandleSetConfigRefusesWhenNotConfirmable(t *testing.T) {
@@ -196,9 +188,9 @@ func TestHandleSetConfig(t *testing.T) {
 			fabricAddr:           testCluster,
 			providerId:           client.ProviderID(""),
 			requestArgs:          map[string]interface{}{"name": testConfigName, "value": testValue},
-			mockCLI:              &MockSetConfigCLI{ConnectError: errors.New("connection failed"), InteractiveLoginMCPError: errors.New("connection failed")},
+			mockCLI:              &MockSetConfigCLI{ConnectError: errors.New("connection failed")},
 			expectedError:        true,
-			errorMessage:         "connection failed",
+			errorMessage:         "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
 			expectedConnectCalls: true,
 		},
 		{

@@ -45,10 +45,6 @@ func InteractiveLogin(ctx context.Context, fabricAddr string) error {
 	return interactiveLogin(ctx, fabricAddr, auth.CliFlow, "CLI-Flow")
 }
 
-func InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	return interactiveLogin(ctx, fabricAddr, auth.McpFlow, mcpClient)
-}
-
 func interactiveLogin(ctx context.Context, fabricAddr string, flow LoginFlow, mcpClient string) error {
 	token, err := authService.login(ctx, fabricAddr, flow, mcpClient)
 	if err != nil {

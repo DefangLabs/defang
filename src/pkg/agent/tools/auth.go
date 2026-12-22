@@ -2,25 +2,18 @@ package tools
 
 import (
 	"context"
+	"fmt"
 
-	"github.com/DefangLabs/defang/src/pkg/agent/common"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 )
 
-func GetClientWithRetry(ctx context.Context, cli CLIInterface, fabricAddr string) (*client.GrpcClient, error) {
-	client, err := cli.Connect(ctx, fabricAddr)
+// connectFabric returns the FabricClient for the tools. It never starts an
+// interactive login: without a stored login the tools run against the user's
+// own cloud account only (see client.LocalFabric).
+func connectFabric(ctx context.Context, cli CLIInterface, fabricAddr string) (client.FabricClient, error) {
+	fabric, err := cli.Connect(ctx, fabricAddr)
 	if err != nil {
-		err = cli.InteractiveLoginMCP(ctx, fabricAddr, common.MCPDevelopmentClient)
-		if err != nil {
-			return nil, err
-		}
-
-		// Reconnect with the new token
-		client, err = cli.Connect(ctx, fabricAddr)
-		if err != nil {
-			return nil, err
-		}
+		return nil, fmt.Errorf("unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): %w", err)
 	}
-
-	return client, nil
+	return fabric, nil
 }

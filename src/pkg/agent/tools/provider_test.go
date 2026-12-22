@@ -28,7 +28,7 @@ func (stackListServer) ListStacks(context.Context, *connect.Request[defangv1.Lis
 	return connect.NewResponse(&defangv1.ListStacksResponse{}), nil
 }
 
-func newStackTestFabric(t *testing.T) *client.GrpcClient {
+func newStackTestFabric(t *testing.T) client.FabricClient {
 	t.Helper()
 	_, handler := defangv1connect.NewFabricControllerHandler(stackListServer{})
 	server := httptest.NewServer(handler)

@@ -70,14 +70,14 @@ func (pp *providerPreparer) SetupProvider(ctx context.Context, stack *stacks.Par
 // stack (via elicitation), and the loader bakes the stack name/provider into
 // the Compose interpolation env and default env files, so the loader is
 // rebuilt whenever setup changed the stack.
-func setupProviderAndLoader(ctx context.Context, params common.LoaderParams, cli CLIInterface, ec elicitations.Controller, sc StackConfig) (*client.GrpcClient, client.Provider, client.Loader, error) {
+func setupProviderAndLoader(ctx context.Context, params common.LoaderParams, cli CLIInterface, ec elicitations.Controller, sc StackConfig) (client.FabricClient, client.Provider, client.Loader, error) {
 	loader, err := common.ConfigureAgentLoader(params, sc.Stack)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("failed to configure loader: %w", err)
 	}
 
 	term.Debug("Function invoked: cli.Connect")
-	fabric, err := GetClientWithRetry(ctx, cli, sc.FabricAddr)
+	fabric, err := connectFabric(ctx, cli, sc.FabricAddr)
 	if err != nil {
 		return nil, nil, nil, err
 	}
