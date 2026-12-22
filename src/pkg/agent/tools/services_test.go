@@ -24,7 +24,7 @@ type MockCLI struct {
 	CLIInterface
 	ConnectError         error
 	LoadProjectNameError error
-	MockClient           *client.GrpcClient
+	MockClient           client.FabricClient
 	MockProvider         client.Provider
 	MockProjectName      string
 	LoadedProject        *compose.Project
@@ -37,7 +37,7 @@ type MockCLI struct {
 	GetServicesProvider client.Provider
 }
 
-func (m *MockCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
+func (m *MockCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
@@ -76,11 +76,11 @@ func (m *MockCLI) GetServices(ctx context.Context, projectName string, provider 
 	return m.MockServices, nil
 }
 
-func (m *MockCLI) ComposeDown(ctx context.Context, projectName string, fabric *client.GrpcClient, provider client.Provider) (string, error) {
+func (m *MockCLI) ComposeDown(ctx context.Context, projectName string, fabric client.FabricClient, provider client.Provider) (string, error) {
 	return "", nil
 }
 
-func (m *MockCLI) ComposeUp(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
+func (m *MockCLI) ComposeUp(ctx context.Context, fabric client.FabricClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
 	return nil, nil, nil
 }
 
@@ -96,10 +96,6 @@ func (m *MockCLI) GenerateAuthURL(authPort int) string {
 	return ""
 }
 
-func (m *MockCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	return nil
-}
-
 func (m *MockCLI) ListConfig(ctx context.Context, provider client.Provider, projectName string) (*defangv1.Secrets, error) {
 	return nil, nil
 }
@@ -108,7 +104,7 @@ func (m *MockCLI) LoadProject(ctx context.Context, loader client.Loader) (*compo
 	return nil, nil
 }
 
-func (m *MockCLI) RunEstimate(ctx context.Context, project *compose.Project, fabric *client.GrpcClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
+func (m *MockCLI) RunEstimate(ctx context.Context, project *compose.Project, fabric client.FabricClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
 	return nil, nil
 }
 
@@ -166,7 +162,7 @@ func TestHandleServicesToolWithMockCLI(t *testing.T) {
 			},
 
 			expectedError:       true,
-			errorMessage:        "connection failed",
+			errorMessage:        "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
 			expectedGetServices: false,
 		},
 		{

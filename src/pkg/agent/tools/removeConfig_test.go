@@ -21,13 +21,12 @@ type MockRemoveConfigCLI struct {
 	ConnectError              error
 	LoadProjectNameError      error
 	ConfigDeleteError         error
-	InteractiveLoginMCPError  error
 	ConfigDeleteNotFoundError bool
 	ProjectName               string
 	CallLog                   []string
 }
 
-func (m *MockRemoveConfigCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
+func (m *MockRemoveConfigCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("Connect(%s)", fabricAddr))
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
@@ -54,14 +53,6 @@ func (m *MockRemoveConfigCLI) ConfigDelete(ctx context.Context, projectName stri
 		return connect.NewError(connect.CodeNotFound, errors.New("config not found"))
 	}
 	return m.ConfigDeleteError
-}
-
-func (m *MockRemoveConfigCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	m.CallLog = append(m.CallLog, fmt.Sprintf("InteractiveLoginMCP(%s)", fabricAddr))
-	if m.InteractiveLoginMCPError != nil {
-		return m.InteractiveLoginMCPError
-	}
-	return nil
 }
 
 func TestHandleRemoveConfigToolRefusesWhenNotConfirmable(t *testing.T) {
@@ -100,10 +91,9 @@ func TestHandleRemoveConfigTool(t *testing.T) {
 			setupMock: func(m *MockRemoveConfigCLI) {
 				m.ProjectName = "test-project"
 				m.ConnectError = errors.New("connection failed")
-				m.InteractiveLoginMCPError = errors.New("connection failed")
 			},
 			expectError:   true,
-			expectedError: "connection failed",
+			expectedError: "unable to use the stored Defang login (run `defang login` to refresh it, or `defang logout` to work without one): connection failed",
 		},
 		{
 			name:       "load_project_name_error",
