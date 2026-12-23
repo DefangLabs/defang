@@ -180,6 +180,12 @@ func (*ByocAws) Driver() string {
 	return "codebuild"
 }
 
+// MigrateCDImage translates a pre-CodeBuild CD image to a CodeBuild-compatible one.
+func (*ByocAws) MigrateCDImage(previous string) (string, bool) {
+	image, err := codeBuildImage(previous)
+	return image, err == nil
+}
+
 func (b *ByocAws) GetDeploymentStatus(ctx context.Context) (bool, error) {
 	cfg, err := b.driver.LoadConfig(ctx)
 	if err != nil {
