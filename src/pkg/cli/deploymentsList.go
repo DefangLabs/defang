@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"slices"
@@ -70,6 +71,10 @@ func getDeployments(ctx context.Context, fabric client.FabricClient, params List
 		var update *defangv1.ProjectUpdate
 		// Each stack must be read with its own cloud account/region settings
 		err = withStackEnv(item.Name, func() (err error) {
+			// Non-interactive: e.g. GitHub Actions OIDC; never prompt for a login while listing
+			if err := provider.Authenticate(ctx, false); err != nil {
+				return err
+			}
 			update, err = provider.GetProjectUpdate(ctx, projectName)
 			return err
 		})
@@ -114,8 +119,10 @@ var newProviderForDeployments = NewProvider
 // loaded into the process environment, and restores the environment afterwards.
 func withStackEnv(name string, fn func() error) error {
 	params, err := stacks.ReadInDirectory(".", name)
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
 		return fn() // no local stack file; use the current environment
+	} else if err != nil {
+		return fmt.Errorf("failed to read stack %q: %w", name, err)
 	}
 	type saved struct {
 		value string

@@ -18,6 +18,8 @@ type mockUpdateProvider struct {
 	err    error
 }
 
+func (m mockUpdateProvider) Authenticate(context.Context, bool) error { return nil }
+
 func (m mockUpdateProvider) GetProjectUpdate(context.Context, string) (*defangv1.ProjectUpdate, error) {
 	return m.update, m.err
 }
