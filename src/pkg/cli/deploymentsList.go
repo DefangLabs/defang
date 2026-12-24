@@ -109,7 +109,7 @@ func printDeployments(deployments []DeploymentLineItem) error {
 			strings.Join([]string{b.ProjectName, b.Stack, b.Provider, b.AccountId, b.Region}, "|"))
 	})
 
-	return term.Table(deployments, "ProjectName", "Stack", "Provider", "AccountId", "Region", "Deployment", "Mode", "DeployedAt")
+	return term.Table(deployments, "ProjectName", "Stack", "Provider", "AccountId", "Region", "Deployment", "Mode")
 }
 
 // newProviderForDeployments is a variable so tests can stub it.
