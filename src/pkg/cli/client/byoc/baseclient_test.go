@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
@@ -208,5 +209,55 @@ func TestGetServiceInfosDeduplicatesDualProtocolEndpoint(t *testing.T) {
 	want := []string{"dns--53.test-delegate-domain"}
 	if got := serviceInfos[0].Endpoints; !slices.Equal(got, want) {
 		t.Errorf("endpoints = %v, want %v", got, want)
+	}
+}
+
+func TestGetServiceInfosWithoutDelegateDomain(t *testing.T) {
+	testProvider := NewMockGetServiceInfosProvider("")
+	serviceInfos, err := testProvider.GetServiceInfos(
+		t.Context(),
+		"test-project",
+		"", // no delegated subdomain
+		"test-etag",
+		map[string]composeTypes.ServiceConfig{
+			"web": {
+				Name:  "web",
+				Image: "test-image",
+				Ports: []composeTypes.ServicePortConfig{
+					{Target: 80, Mode: compose.Mode_INGRESS, Protocol: compose.Protocol_TCP},
+					{Target: 8080, Mode: compose.Mode_INGRESS, Protocol: compose.Protocol_TCP},
+				},
+			},
+			"db": {
+				Name:  "db",
+				Image: "test-image",
+				Ports: []composeTypes.ServicePortConfig{
+					{Target: 5432, Mode: compose.Mode_HOST, Protocol: compose.Protocol_TCP},
+				},
+			},
+		},
+	)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, si := range serviceInfos {
+		switch si.Service.Name {
+		case "web":
+			// No malformed "web--80." placeholders; the CD reports the real endpoint.
+			if len(si.Endpoints) != 0 {
+				t.Errorf("web endpoints = %v, want none", si.Endpoints)
+			}
+			if si.PublicFqdn != "" {
+				t.Errorf("web PublicFqdn = %q, want empty", si.PublicFqdn)
+			}
+		case "db":
+			// Private endpoints do not depend on the delegate domain.
+			if len(si.Endpoints) != 1 || !strings.HasSuffix(si.Endpoints[0], ":5432") {
+				t.Errorf("db endpoints = %v, want one private :5432 endpoint", si.Endpoints)
+			}
+			if si.PrivateFqdn == "" {
+				t.Error("db PrivateFqdn is empty")
+			}
+		}
 	}
 }

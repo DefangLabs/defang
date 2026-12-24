@@ -415,7 +415,7 @@ var RootCmd = &cobra.Command{
 		}
 		var fabric client.FabricClient
 		fabric, err = cli.ConnectWithTenant(ctx, global.FabricAddr, requestedTenant)
-		global.Client = withLocalRecipes(fabric)
+		global.Client = withLocalBackend(fabric)
 		if err != nil {
 			switch connect.CodeOf(err) {
 			case connect.CodeUnauthenticated:
@@ -447,7 +447,7 @@ var RootCmd = &cobra.Command{
 			err = global.Client.CheckLoginAndToS(ctx)
 		} else {
 			global.Client, err = login.InteractiveRequireLoginAndToS(ctx, global.Client, global.FabricAddr)
-			global.Client = withLocalRecipes(global.Client)
+			global.Client = withLocalBackend(global.Client)
 		}
 
 		return err

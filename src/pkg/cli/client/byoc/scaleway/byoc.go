@@ -874,6 +874,9 @@ func (b *ByocScaleway) GetDeploymentStatus(ctx context.Context) (bool, error) {
 }
 
 func (b *ByocScaleway) PrepareDomainDelegation(ctx context.Context, req client.PrepareDomainDelegationRequest) (*client.PrepareDomainDelegationResponse, error) {
+	if req.DelegateDomain == "" {
+		return nil, nil // no delegate domain: services use Scaleway's auto-generated container URLs
+	}
 	term.Debugf("Preparing domain delegation for %s", req.DelegateDomain)
 
 	domain, subdomain := splitDelegateDomain(req.DelegateDomain)
