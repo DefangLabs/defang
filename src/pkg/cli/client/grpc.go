@@ -87,10 +87,6 @@ func (g GrpcClient) PutDeployment(ctx context.Context, req *defangv1.PutDeployme
 	return err
 }
 
-func (g GrpcClient) ListDeployments(ctx context.Context, req *defangv1.ListDeploymentsRequest) (*defangv1.ListDeploymentsResponse, error) {
-	return getMsg(g.client.ListDeployments(ctx, connect.NewRequest(req)))
-}
-
 func (g GrpcClient) WhoAmI(ctx context.Context) (*defangv1.WhoAmIResponse, error) {
 	return getMsg(g.client.WhoAmI(ctx, &connect.Request[emptypb.Empty]{}))
 }
