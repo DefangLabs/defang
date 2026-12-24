@@ -19,22 +19,21 @@ import (
 // MockDestroyCLI implements CLIInterface for testing
 type MockDestroyCLI struct {
 	CLIInterface
-	ConnectError             error
-	ComposeDownError         error
-	LoadProjectNameError     error
-	CanIUseProviderError     error
-	InteractiveLoginMCPError error
-	ComposeDownResult        string
-	ProjectName              string
-	CallLog                  []string
+	ConnectError         error
+	ComposeDownError     error
+	LoadProjectNameError error
+	CanIUseProviderError error
+	ComposeDownResult    string
+	ProjectName          string
+	CallLog              []string
 }
 
-func (m *MockDestroyCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
+func (m *MockDestroyCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("Connect(%s)", fabricAddr))
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockDestroyCLI) NewProvider(ctx context.Context, providerId client.ProviderID, grpcClient client.FabricClient, stack string) (client.Provider, error) {
@@ -42,7 +41,7 @@ func (m *MockDestroyCLI) NewProvider(ctx context.Context, providerId client.Prov
 	return client.MockProvider{}, nil
 }
 
-func (m *MockDestroyCLI) ComposeDown(ctx context.Context, projectName string, grpcClient *client.GrpcClient, provider client.Provider) (string, error) {
+func (m *MockDestroyCLI) ComposeDown(ctx context.Context, projectName string, grpcClient client.FabricClient, provider client.Provider) (string, error) {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("ComposeDown(%s)", projectName))
 	if m.ComposeDownError != nil {
 		return "", m.ComposeDownError
@@ -58,18 +57,10 @@ func (m *MockDestroyCLI) LoadProjectName(ctx context.Context, loader client.Load
 	return m.ProjectName, nil
 }
 
-func (m *MockDestroyCLI) CanIUseProvider(ctx context.Context, grpcClient *client.GrpcClient, provider client.Provider, projectName string, serviceCount int, allowUpgrade bool) error {
+func (m *MockDestroyCLI) CanIUseProvider(ctx context.Context, grpcClient client.FabricClient, provider client.Provider, projectName string, serviceCount int, allowUpgrade bool) error {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("CanIUseProvider(%s)", projectName))
 	if m.CanIUseProviderError != nil {
 		return m.CanIUseProviderError
-	}
-	return nil
-}
-
-func (m *MockDestroyCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	m.CallLog = append(m.CallLog, fmt.Sprintf("InteractiveLoginMCP(%s)", fabricAddr))
-	if m.InteractiveLoginMCPError != nil {
-		return m.InteractiveLoginMCPError
 	}
 	return nil
 }
@@ -108,7 +99,6 @@ func TestHandleDestroyTool(t *testing.T) {
 			providerID: client.ProviderAWS,
 			setupMock: func(m *MockDestroyCLI) {
 				m.ConnectError = errors.New("connection failed")
-				m.InteractiveLoginMCPError = errors.New("connection failed")
 			},
 			expectedError: "connection failed",
 		},

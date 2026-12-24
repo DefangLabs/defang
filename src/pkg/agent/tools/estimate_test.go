@@ -24,23 +24,22 @@ import (
 // MockEstimateCLI implements CLIInterface for testing
 type MockEstimateCLI struct {
 	CLIInterface
-	ConnectError             error
-	LoadProjectError         error
-	RunEstimateError         error
-	InteractiveLoginMCPError error
-	EstimateResponse         *defangv1.EstimateResponse
-	Project                  *compose.Project
-	CapturedOutput           string
-	CallLog                  []string
-	ProviderIDAfterSet       client.ProviderID // Track the providerID that gets set
+	ConnectError       error
+	LoadProjectError   error
+	RunEstimateError   error
+	EstimateResponse   *defangv1.EstimateResponse
+	Project            *compose.Project
+	CapturedOutput     string
+	CallLog            []string
+	ProviderIDAfterSet client.ProviderID // Track the providerID that gets set
 }
 
-func (m *MockEstimateCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
+func (m *MockEstimateCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("Connect(%s)", fabricAddr))
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockEstimateCLI) LoadProject(ctx context.Context, loader client.Loader) (*compose.Project, error) {
@@ -51,7 +50,7 @@ func (m *MockEstimateCLI) LoadProject(ctx context.Context, loader client.Loader)
 	return m.Project, nil
 }
 
-func (m *MockEstimateCLI) RunEstimate(ctx context.Context, project *compose.Project, grpcClient *client.GrpcClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
+func (m *MockEstimateCLI) RunEstimate(ctx context.Context, project *compose.Project, grpcClient client.FabricClient, provider client.Provider, providerId client.ProviderID, region string, mode modes.Recipe) (*defangv1.EstimateResponse, error) {
 	projectName := ""
 	if project != nil {
 		projectName = project.Name
@@ -63,7 +62,7 @@ func (m *MockEstimateCLI) RunEstimate(ctx context.Context, project *compose.Proj
 	return m.EstimateResponse, nil
 }
 
-func (m *MockEstimateCLI) CreatePlaygroundProvider(grpcClient *client.GrpcClient) client.Provider {
+func (m *MockEstimateCLI) CreatePlaygroundProvider(grpcClient client.FabricClient) client.Provider {
 	m.CallLog = append(m.CallLog, "CreatePlaygroundProvider")
 	return nil
 }
@@ -71,14 +70,6 @@ func (m *MockEstimateCLI) CreatePlaygroundProvider(grpcClient *client.GrpcClient
 func (m *MockEstimateCLI) PrintEstimate(mode modes.Recipe, estimate *defangv1.EstimateResponse) string {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("PrintEstimate(%s)", mode.String()))
 	return m.CapturedOutput
-}
-
-func (m *MockEstimateCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	m.CallLog = append(m.CallLog, fmt.Sprintf("InteractiveLoginMCP(%s)", fabricAddr))
-	if m.InteractiveLoginMCPError != nil {
-		return m.InteractiveLoginMCPError
-	}
-	return nil
 }
 
 func TestHandleEstimateTool(t *testing.T) {
@@ -127,7 +118,6 @@ func TestHandleEstimateTool(t *testing.T) {
 			setupMock: func(m *MockEstimateCLI) {
 				m.Project = &compose.Project{Name: "test-project"}
 				m.ConnectError = errors.New("connection failed")
-				m.InteractiveLoginMCPError = errors.New("connection failed")
 			},
 			expectedError: "connection failed",
 		},

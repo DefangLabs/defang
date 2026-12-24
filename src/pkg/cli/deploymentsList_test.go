@@ -9,7 +9,6 @@ import (
 
 	connect "connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/term"
-	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -57,7 +56,7 @@ func TestDeploymentsList(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	url := strings.TrimPrefix(server.URL, "http://")
-	grpcClient := Connect(url, types.TenantUnset)
+	grpcClient := connectTestFabric(url)
 
 	t.Run("no deployments", func(t *testing.T) {
 		stdout, _ := term.SetupTestTerm(t)
@@ -127,7 +126,7 @@ func TestActiveDeployments(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	url := strings.TrimPrefix(server.URL, "http://")
-	grpcClient := Connect(url, types.TenantUnset)
+	grpcClient := connectTestFabric(url)
 
 	t.Run("no active deployments", func(t *testing.T) {
 		fabricServer.testDeploymentsData = nil

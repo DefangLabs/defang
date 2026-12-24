@@ -1,39 +1,21 @@
 package tools
 
 import (
-	"context"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
 	"github.com/DefangLabs/defang/src/pkg/agent/common"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/elicitations"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
-	"github.com/DefangLabs/defang/src/pkg/types"
-	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
-	"github.com/DefangLabs/defang/src/protos/io/defang/v1/defangv1connect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-type stackListServer struct {
-	defangv1connect.UnimplementedFabricControllerHandler
-}
-
-func (stackListServer) ListStacks(context.Context, *connect.Request[defangv1.ListStacksRequest]) (*connect.Response[defangv1.ListStacksResponse], error) {
-	return connect.NewResponse(&defangv1.ListStacksResponse{}), nil
-}
-
-func newStackTestFabric(t *testing.T) *client.GrpcClient {
+func newStackTestFabric(t *testing.T) client.FabricClient {
 	t.Helper()
-	_, handler := defangv1connect.NewFabricControllerHandler(stackListServer{})
-	server := httptest.NewServer(handler)
-	t.Cleanup(server.Close)
-	return client.NewGrpcClient(strings.TrimPrefix(server.URL, "http://"), "", types.TenantUnset)
+	return client.LocalFabric{}
 }
 
 func TestSetupProviderAndLoaderKeepsUnchangedStack(t *testing.T) {

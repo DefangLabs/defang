@@ -10,7 +10,6 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/modes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
-	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 )
@@ -42,12 +41,8 @@ func TestStackListCmd(t *testing.T) {
 	})
 
 	// Set up a mock client
-	mockClient := client.GrpcClient{}
-	mockCtrl := &MockFabricControllerClient{
-		canIUseResponse: defangv1.CanIUseResponse{},
-	}
-	mockClient.SetFabricClient(mockCtrl)
-	global.Client = &mockClient
+	mockCtrl := &canIUseFabric{}
+	global.Client = mockCtrl
 
 	// Set up a fake RootCmd with required flags
 	RootCmd = &cobra.Command{Use: "defang"}

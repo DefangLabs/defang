@@ -1,58 +1,24 @@
 package command
 
 import (
+	"errors"
+
 	"github.com/DefangLabs/defang/src/pkg/cli"
-	"github.com/DefangLabs/defang/src/pkg/login"
 	"github.com/DefangLabs/defang/src/pkg/term"
-	"github.com/DefangLabs/defang/src/pkg/track"
 	"github.com/spf13/cobra"
 )
 
 var loginCmd = &cobra.Command{
 	Use:   "login",
 	Args:  cobra.NoArgs,
-	Short: "Authenticate to Defang",
+	Short: "Prepare GitHub Actions credentials (no Defang login is needed)",
+	Long:  "Defang no longer has accounts, so there is nothing to log in to. In GitHub Actions this stores the job's OIDC token for the AWS SDK; elsewhere it does nothing.",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if global.NonInteractive {
-			if err := login.NonInteractiveGitHubLogin(cmd.Context(), global.Client, global.FabricAddr); err != nil {
-				return err
-			}
-		} else {
-			err := login.InteractiveLogin(cmd.Context(), global.FabricAddr)
-			if err != nil {
-				return err
-			}
-
-			printActiveWorkspace(cmd)
-
-			printDefangHint("To create a new project from a sample, do:", "new")
+		err := cli.Login(cmd.Context())
+		if errors.Is(err, cli.ErrNotGitHubActions) {
+			term.Info("No login is needed; Defang uses your cloud credentials")
+			return nil
 		}
-
-		return nil
+		return err
 	},
-}
-
-// printActiveWorkspace shows which workspace will be used by default after a successful
-// interactive login. The client built before login has no access token yet, so reconnect
-// to pick up the one InteractiveLogin just saved.
-func printActiveWorkspace(cmd *cobra.Command) {
-	ctx := cmd.Context()
-
-	fabric, err := cli.ConnectWithTenant(ctx, global.FabricAddr, global.TenantSelection)
-	if err != nil {
-		term.Debug("Unable to determine active workspace:", err)
-		return
-	}
-	global.Client = withLocalRecipes(fabric)
-	track.Tracker = fabric
-
-	data, err := cli.FetchAccountInfo(ctx, fabric, nil, global.FabricAddr, global.TenantSelection, global.HasTty)
-	if err != nil {
-		term.Debug("Unable to determine active workspace:", err)
-		return
-	}
-
-	if data.Workspace != "" && !global.Json {
-		term.Infof("Using workspace %q\n", data.Workspace)
-	}
 }

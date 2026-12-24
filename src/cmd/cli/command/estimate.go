@@ -20,10 +20,9 @@ import (
 
 func makeEstimateCmd() *cobra.Command {
 	var estimateCmd = &cobra.Command{
-		Use:         "estimate",
-		Args:        cobra.NoArgs,
-		Annotations: authNeededAlways,
-		Short:       "Estimate the cost of deploying the current project",
+		Use:   "estimate",
+		Args:  cobra.NoArgs,
+		Short: "Estimate the cost of deploying the current project",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			region, _ := cmd.Flags().GetString("region")

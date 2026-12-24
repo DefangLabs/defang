@@ -7,10 +7,8 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/cli"
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
 	"github.com/DefangLabs/defang/src/pkg/cli/compose"
-	"github.com/DefangLabs/defang/src/pkg/login"
 	"github.com/DefangLabs/defang/src/pkg/recipes"
 	"github.com/DefangLabs/defang/src/pkg/stacks"
-	"github.com/DefangLabs/defang/src/pkg/types"
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 )
 
@@ -27,7 +25,7 @@ func localRecipes(fabric client.FabricClient, project *compose.Project) client.F
 }
 
 type StackConfig struct {
-	FabricAddr string
+	FabricAddr string // unused: there is no Defang backend to connect to
 	Stack      *stacks.Parameters
 }
 
@@ -37,7 +35,7 @@ type StackConfig struct {
 
 type DefaultToolCLI struct{}
 
-func (DefaultToolCLI) CanIUseProvider(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, projectName string, serviceCount int, allowUpgrade bool) error {
+func (DefaultToolCLI) CanIUseProvider(ctx context.Context, fabric client.FabricClient, provider client.Provider, projectName string, serviceCount int, allowUpgrade bool) error {
 	return client.CanIUseProvider(ctx, fabric, provider, projectName, serviceCount, allowUpgrade)
 }
 
@@ -51,12 +49,13 @@ func (DefaultToolCLI) ListConfig(ctx context.Context, provider client.Provider, 
 	return provider.ListConfig(ctx, req)
 }
 
-func (DefaultToolCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
-	// TODO: add workspace support to the MCP server
-	return cli.ConnectWithTenant(ctx, fabricAddr, types.TenantUnset)
+// Connect returns the local FabricClient: there is no Defang backend to connect to,
+// so fabricAddr is ignored.
+func (DefaultToolCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
+	return client.NewLocalFabric(client.TenantFromEnv()), nil
 }
 
-func (DefaultToolCLI) ComposeUp(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
+func (DefaultToolCLI) ComposeUp(ctx context.Context, fabric client.FabricClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
 	// The agent connects on its own, so serve recipes locally here as the CLI does.
 	local := localRecipes(fabric, params.Project)
 	return cli.ComposeUp(ctx, local, provider, stack, params)
@@ -66,7 +65,7 @@ func (DefaultToolCLI) Tail(ctx context.Context, provider client.Provider, projec
 	return cli.Tail(ctx, provider, projectName, options)
 }
 
-func (DefaultToolCLI) ComposeDown(ctx context.Context, projectName string, fabric *client.GrpcClient, provider client.Provider) (string, error) {
+func (DefaultToolCLI) ComposeDown(ctx context.Context, projectName string, fabric client.FabricClient, provider client.Provider) (string, error) {
 	return cli.ComposeDown(ctx, projectName, fabric, provider)
 }
 
@@ -94,8 +93,4 @@ func (DefaultToolCLI) NewProvider(ctx context.Context, providerId client.Provide
 func (DefaultToolCLI) GenerateAuthURL(authPort int) string {
 	// Use the same logic as the old DefaultLoginCLI
 	return "Please open this URL in your browser: http://127.0.0.1:" + strconv.Itoa(authPort) + " to login"
-}
-
-func (DefaultToolCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	return login.InteractiveLoginMCP(ctx, fabricAddr, mcpClient)
 }

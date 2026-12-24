@@ -22,7 +22,7 @@ import (
 
 // MockGrpcClient is a mock that implements the Track method safely
 type MockGrpcClient struct {
-	*client.GrpcClient
+	client.FabricClient
 }
 
 func (m *MockGrpcClient) Track(event string, props ...interface{}) error {
@@ -38,7 +38,6 @@ type MockDeployCLI struct {
 	CheckProviderConfiguredError error
 	LoadProjectError             error
 	OpenBrowserError             error
-	InteractiveLoginMCPError     error
 	ComposeUpResponse            *defangv1.DeployResponse
 	Project                      *compose.Project
 	DeployedProject              *compose.Project
@@ -46,21 +45,21 @@ type MockDeployCLI struct {
 	ComposeUpErrors              []error
 	ConfigSetCalls               []string
 	UseRealLoader                bool
-	Client                       *client.GrpcClient
+	Client                       client.FabricClient
 	CallLog                      []string
 	CanIUseAllowUpgrade          bool
 }
 
-func (m *MockDeployCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
+func (m *MockDeployCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("Connect(%s)", fabricAddr))
 	if m.ConnectError != nil {
-		return &client.GrpcClient{}, m.ConnectError
+		return client.LocalFabric{}, m.ConnectError
 	}
 	if m.Client != nil {
 		return m.Client, nil
 	}
 	// Return a base GrpcClient - we need to handle Track method differently
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockDeployCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabric client.FabricClient, stack string) (client.Provider, error) {
@@ -68,12 +67,7 @@ func (m *MockDeployCLI) NewProvider(ctx context.Context, providerId client.Provi
 	return client.MockProvider{}, nil
 }
 
-func (m *MockDeployCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	m.CallLog = append(m.CallLog, "InteractiveLoginMCP")
-	return m.InteractiveLoginMCPError
-}
-
-func (m *MockDeployCLI) ComposeUp(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
+func (m *MockDeployCLI) ComposeUp(ctx context.Context, fabric client.FabricClient, provider client.Provider, stack *stacks.Parameters, params cli.ComposeUpParams) (*defangv1.DeployResponse, *compose.Project, error) {
 	m.CallLog = append(m.CallLog, "ComposeUp")
 	m.DeployedProjects = append(m.DeployedProjects, params.Project)
 	if len(m.ComposeUpErrors) > 0 {
@@ -104,7 +98,7 @@ func (m *MockDeployCLI) ConfigSet(ctx context.Context, projectName string, provi
 	return nil
 }
 
-func (m *MockDeployCLI) CanIUseProvider(ctx context.Context, fabric *client.GrpcClient, provider client.Provider, projectName string, serviceCount int, allowUpgrade bool) error {
+func (m *MockDeployCLI) CanIUseProvider(ctx context.Context, fabric client.FabricClient, provider client.Provider, projectName string, serviceCount int, allowUpgrade bool) error {
 	m.CallLog = append(m.CallLog, "CanIUseProvider")
 	m.CanIUseAllowUpgrade = allowUpgrade
 	return nil
@@ -130,7 +124,6 @@ func TestHandleDeployTool(t *testing.T) {
 			setupMock: func(m *MockDeployCLI) {
 				m.Project = &compose.Project{Name: "test-project"}
 				m.ConnectError = errors.New("connection failed")
-				m.InteractiveLoginMCPError = errors.New("connection failed")
 			},
 			expectedError: "connection failed",
 		},
