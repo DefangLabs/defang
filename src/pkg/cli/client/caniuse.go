@@ -69,6 +69,9 @@ func CanIUseProvider(ctx context.Context, client FabricClient, provider Provider
 
 	// Resolve the CD image: env override > client-side pinning > fabric response
 	resp.CdImage = resolveVersion(cdOverride, resp.CdImage, preferCdVersion, "CD image", allowUpgrade, forcedReason)
+	if resp.CdImage == "" {
+		return errors.New("no CD image to deploy with: there is no Defang backend to look up the latest one; set DEFANG_CD_IMAGE")
+	}
 	// The Pulumi version is baked into the CD image and can't be customized: env override > previously
 	// deployed version. Fabric's value is ignored.
 	resp.PulumiVersion = cmp.Or(pulumiOverride, prevPulumiVersion)
