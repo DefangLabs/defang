@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -68,4 +70,49 @@ func TestDeploymentsList(t *testing.T) {
 			t.Errorf("expected nocreds to be skipped with a warning: %s", out)
 		}
 	})
+}
+
+// Each stack must be read with its own stack file's environment, which is restored afterwards.
+func TestDeploymentsListStackEnvIsolation(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.MkdirAll(filepath.Join(dir, ".defang"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, profile := range map[string]string{"one": "profile-one", "two": "profile-two"} {
+		content := "DEFANG_PROVIDER=aws\nAWS_REGION=us-test-1\nAWS_PROFILE=" + profile + "\n"
+		if err := os.WriteFile(filepath.Join(dir, ".defang", name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("AWS_PROFILE", "ambient")
+
+	orig := newProviderForDeployments
+	t.Cleanup(func() { newProviderForDeployments = orig })
+	newProviderForDeployments = func(context.Context, client.ProviderID, client.FabricClient, string) (client.Provider, error) {
+		return envProvider{}, nil
+	}
+	stdout, _ := term.SetupTestTerm(t)
+	items := []stacks.ListItem{{Name: "one", Provider: client.ProviderAWS}, {Name: "two", Provider: client.ProviderAWS}}
+	if err := DeploymentsList(t.Context(), nil, ListDeploymentsParams{ProjectName: "p", Stacks: items, Limit: 10}); err != nil {
+		t.Fatal(err)
+	}
+	out := stdout.String()
+	for _, want := range []string{"profile-one", "profile-two"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected the deployment read under %q in output: %s", want, out)
+		}
+	}
+	if got := os.Getenv("AWS_PROFILE"); got != "ambient" {
+		t.Errorf("AWS_PROFILE not restored: %q", got)
+	}
+}
+
+// envProvider reports the AWS_PROFILE in effect when it is read as the deployment ID.
+type envProvider struct{ client.Provider }
+
+func (envProvider) Authenticate(context.Context, bool) error { return nil }
+
+func (envProvider) GetProjectUpdate(context.Context, string) (*defangv1.ProjectUpdate, error) {
+	return &defangv1.ProjectUpdate{Etag: os.Getenv("AWS_PROFILE")}, nil
 }
