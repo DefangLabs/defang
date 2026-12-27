@@ -363,3 +363,15 @@ type canIUseFabric struct {
 func (f *canIUseFabric) CanIUse(context.Context, *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error) {
 	return proto.Clone(&f.canIUseResponse).(*defangv1.CanIUseResponse), nil
 }
+
+func TestWorkspaceFlagOverridesTenant(t *testing.T) {
+	t.Setenv("DEFANG_ORG", "from-env")
+	t.Setenv("GITHUB_REPOSITORY_OWNER", "from-gha")
+	if got := client.TenantFromEnv(); got != "from-env" {
+		t.Fatalf("expected DEFANG_ORG to win over the GitHub org, got %q", got)
+	}
+	f := RootCmd.PersistentFlags().Lookup("workspace")
+	if f == nil || f.Deprecated != "" {
+		t.Fatalf("expected --workspace to be a live flag, got %+v", f)
+	}
+}

@@ -22,6 +22,7 @@ import (
 	"github.com/DefangLabs/defang/src/pkg/stacks"
 	"github.com/DefangLabs/defang/src/pkg/term"
 	"github.com/DefangLabs/defang/src/pkg/track"
+	"github.com/DefangLabs/defang/src/pkg/types"
 	"github.com/spf13/cobra"
 )
 
@@ -136,11 +137,11 @@ func SetupCommands(version string) {
 		}
 		return completions, cobra.ShellCompDirectiveNoFileComp
 	})
-	// Defang no longer has a backend or workspaces; keep the old flags so existing scripts don't break.
-	for _, name := range []string{"cluster", "workspace"} {
-		RootCmd.PersistentFlags().String(name, "", "ignored")
-		RootCmd.PersistentFlags().MarkDeprecated(name, "Defang no longer has a hosted backend; this flag is ignored")
-	}
+	// Defang no longer has a backend; keep --cluster so existing scripts don't break.
+	RootCmd.PersistentFlags().String("cluster", "", "ignored")
+	RootCmd.PersistentFlags().MarkDeprecated("cluster", "Defang no longer has a hosted backend; this flag is ignored")
+	// The workspace is the tenant label (DEFANG_ORG): --workspace overrides DEFANG_ORG, which overrides the GitHub org in GitHub Actions.
+	RootCmd.PersistentFlags().String("workspace", "", "the tenant (organization) name used to name cloud resources; same as DEFANG_ORG, defaults to the GitHub organization in GitHub Actions")
 	RootCmd.PersistentFlags().VarP(&global.Stack.Provider, "provider", "P", fmt.Sprintf(`bring-your-own-cloud provider; one of %v`, client.ByocProviders()))
 	RootCmd.RegisterFlagCompletionFunc("provider", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		var completions []cobra.Completion
@@ -351,7 +352,11 @@ var RootCmd = &cobra.Command{
 		ec.SetSupported(global.Interactive())
 
 		// There is no backend to log in to: the client only serves what can be answered locally.
-		global.Client = withLocalRecipes(client.NewLocalFabric(client.TenantFromEnv()))
+		tenant := client.TenantFromEnv()
+		if workspace, _ := cmd.Flags().GetString("workspace"); workspace != "" {
+			tenant = types.TenantLabel(workspace)
+		}
+		global.Client = withLocalRecipes(client.NewLocalFabric(tenant))
 		track.Tracker = global.Client
 
 		term.SetDebug(global.Debug)
