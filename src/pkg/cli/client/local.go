@@ -45,8 +45,9 @@ func TenantFromEnv() types.TenantLabel {
 var _ FabricClient = LocalFabric{}
 
 // CanIUse only knows the CD image from DEFANG_CD_IMAGE; there is no backend to ask for the latest one.
+// There are no subscription tiers without a backend, so GPU and scaling are not gated.
 func (LocalFabric) CanIUse(context.Context, *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error) {
-	return &defangv1.CanIUseResponse{CdImage: os.Getenv("DEFANG_CD_IMAGE")}, nil
+	return &defangv1.CanIUseResponse{CdImage: os.Getenv("DEFANG_CD_IMAGE"), Gpu: true, AllowScaling: true}, nil
 }
 
 func (LocalFabric) CreateDelegateSubdomainZone(context.Context, *defangv1.DelegateSubdomainZoneRequest) (*defangv1.DelegateSubdomainZoneResponse, error) {

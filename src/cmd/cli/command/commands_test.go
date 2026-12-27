@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"google.golang.org/protobuf/proto"
 	"os"
 	"strings"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	defangv1 "github.com/DefangLabs/defang/src/protos/io/defang/v1"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/proto"
 )
 
 type MockSsmClient struct {
@@ -361,7 +361,7 @@ type canIUseFabric struct {
 }
 
 func (f *canIUseFabric) CanIUse(context.Context, *defangv1.CanIUseRequest) (*defangv1.CanIUseResponse, error) {
-	return proto.Clone(&f.canIUseResponse).(*defangv1.CanIUseResponse), nil
+	return proto.CloneOf(&f.canIUseResponse), nil
 }
 
 func TestWorkspaceFlagOverridesTenant(t *testing.T) {
