@@ -226,7 +226,7 @@ The Defang CLI recognizes the following environment variables:
 - `DEFANG_AWS_APN_ID` - The AWS APN ID to use for attribution, eg. use `pc:123456789abcdefgh` for AWS Marketplace products
 - `DEFANG_BUILD_CONTEXT_LIMIT` - The maximum size of the build context when building container images; defaults to `100MiB`
 - `DEFANG_CD_BUCKET` - The S3 bucket to use for the BYOC CD pipeline; defaults to `defang-cd-bucket-…`
-- `DEFANG_CD_IMAGE` - The image to use for the Continuous Deployment (CD) pipeline; defaults to `public.ecr.aws/defang-io/cd:public-beta`
+- `DEFANG_CD_IMAGE` - The image to use for the Continuous Deployment (CD) pipeline; defaults to the pulumi-defang CD image of this CLI release (eg. `public.ecr.aws/defang-io/cd:<version>-aws`); a previously deployed project keeps using its recorded image unless `--allow-upgrade` is used (required for `digitalocean`)
 - `DEFANG_DEBUG` - set this to `1` or `true` to enable debug logging
 - `DEFANG_DISABLE_ANALYTICS` - If set to `true`, disables sending analytics to Defang; defaults to `false`
 - `DEFANG_EDITOR` - The editor to launch after new project generation; defaults to `code` (VS Code)
