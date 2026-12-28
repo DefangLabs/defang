@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"errors"
 	"testing"
 )
 
@@ -19,8 +18,15 @@ func TestLocalFabric(t *testing.T) {
 	if resp, _ := f.CanIUse(ctx, nil); resp.CdImage != "example.com/cd:test" {
 		t.Errorf("CanIUse() image = %q; want DEFANG_CD_IMAGE", resp.CdImage)
 	}
-	if _, err := f.GetDelegateSubdomainZone(ctx, nil); !errors.Is(err, ErrLocalFabric) {
-		t.Errorf("GetDelegateSubdomainZone() error = %v; want ErrLocalFabric", err)
+	// No delegated subdomains: an empty zone means "do not delegate", and nothing is created or deleted.
+	if zone, err := f.GetDelegateSubdomainZone(ctx, nil); err != nil || zone.GetZone() != "" {
+		t.Errorf("GetDelegateSubdomainZone() = %v, %v; want an empty zone", zone, err)
+	}
+	if _, err := f.CreateDelegateSubdomainZone(ctx, nil); err != nil {
+		t.Errorf("CreateDelegateSubdomainZone() error = %v; want nil", err)
+	}
+	if err := f.DeleteSubdomainZone(ctx, nil); err != nil {
+		t.Errorf("DeleteSubdomainZone() error = %v; want nil", err)
 	}
 	if err := f.PutDeployment(ctx, nil); err != nil {
 		t.Errorf("PutDeployment() error = %v; want nil", err)
