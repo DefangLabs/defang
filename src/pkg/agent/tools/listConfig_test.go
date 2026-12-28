@@ -19,21 +19,20 @@ import (
 // MockListConfigCLI implements CLIInterface for testing
 type MockListConfigCLI struct {
 	CLIInterface
-	ConnectError             error
-	LoadProjectNameError     error
-	ListConfigError          error
-	InteractiveLoginMCPError error
-	ConfigResponse           *defangv1.Secrets
-	ProjectName              string
-	CallLog                  []string
+	ConnectError         error
+	LoadProjectNameError error
+	ListConfigError      error
+	ConfigResponse       *defangv1.Secrets
+	ProjectName          string
+	CallLog              []string
 }
 
-func (m *MockListConfigCLI) Connect(ctx context.Context, fabricAddr string) (*client.GrpcClient, error) {
+func (m *MockListConfigCLI) Connect(ctx context.Context, fabricAddr string) (client.FabricClient, error) {
 	m.CallLog = append(m.CallLog, fmt.Sprintf("Connect(%s)", fabricAddr))
 	if m.ConnectError != nil {
 		return nil, m.ConnectError
 	}
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *MockListConfigCLI) NewProvider(ctx context.Context, providerId client.ProviderID, fabric client.FabricClient, stack string) (client.Provider, error) {
@@ -57,14 +56,6 @@ func (m *MockListConfigCLI) ListConfig(ctx context.Context, provider client.Prov
 	return m.ConfigResponse, nil
 }
 
-func (m *MockListConfigCLI) InteractiveLoginMCP(ctx context.Context, fabricAddr string, mcpClient string) error {
-	m.CallLog = append(m.CallLog, fmt.Sprintf("InteractiveLoginMCP(%s)", fabricAddr))
-	if m.InteractiveLoginMCPError != nil {
-		return m.InteractiveLoginMCPError
-	}
-	return nil
-}
-
 func TestHandleListConfigTool(t *testing.T) {
 	tests := []struct {
 		name                 string
@@ -78,7 +69,6 @@ func TestHandleListConfigTool(t *testing.T) {
 			providerID: client.ProviderAWS,
 			setupMock: func(m *MockListConfigCLI) {
 				m.ConnectError = errors.New("connection failed")
-				m.InteractiveLoginMCPError = errors.New("connection failed")
 			},
 			expectedError: "connection failed",
 		},

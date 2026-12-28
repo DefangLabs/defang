@@ -20,9 +20,9 @@ type mockLogsCLI struct {
 	tailOptions cliTypes.TailOptions
 }
 
-func (m *mockLogsCLI) Connect(context.Context, string) (*client.GrpcClient, error) {
+func (m *mockLogsCLI) Connect(context.Context, string) (client.FabricClient, error) {
 	m.callLog = append(m.callLog, "Connect")
-	return &client.GrpcClient{}, nil
+	return client.LocalFabric{}, nil
 }
 
 func (m *mockLogsCLI) NewProvider(context.Context, client.ProviderID, client.FabricClient, string) (client.Provider, error) {
@@ -35,7 +35,7 @@ func (m *mockLogsCLI) LoadProjectName(context.Context, client.Loader) (string, e
 	return "test-project", nil
 }
 
-func (m *mockLogsCLI) CanIUseProvider(context.Context, *client.GrpcClient, client.Provider, string, int, bool) error {
+func (m *mockLogsCLI) CanIUseProvider(context.Context, client.FabricClient, client.Provider, string, int, bool) error {
 	m.callLog = append(m.callLog, "CanIUseProvider")
 	return nil
 }

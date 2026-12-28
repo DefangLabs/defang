@@ -69,49 +69,44 @@ func cdCommand(cmd *cobra.Command, command client.CdCommand, args []string, fabr
 }
 
 var cdDestroyCmd = &cobra.Command{
-	Use:         "destroy [PROJECT/STACK...]",
-	Annotations: authNeededAlways, // need subscription
-	Short:       "Destroy the service stack",
-	Args:        cobra.MinimumNArgs(1),
+	Use:   "destroy [PROJECT/STACK...]",
+	Short: "Destroy the service stack",
+	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cdCommand(cmd, client.CdCommandDestroy, args, global.Client)
 	},
 }
 
 var cdDownCmd = &cobra.Command{
-	Use:         "down [PROJECT/STACK...]",
-	Annotations: authNeededAlways, // need subscription
-	Short:       "Refresh and then destroy the service stack",
-	Args:        cobra.MinimumNArgs(1),
+	Use:   "down [PROJECT/STACK...]",
+	Short: "Refresh and then destroy the service stack",
+	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cdCommand(cmd, client.CdCommandDown, args, global.Client)
 	},
 }
 
 var cdRefreshCmd = &cobra.Command{
-	Use:         "refresh [PROJECT/STACK...]",
-	Annotations: authNeededAlways, // need subscription
-	Short:       "Refresh the service stack",
+	Use:   "refresh [PROJECT/STACK...]",
+	Short: "Refresh the service stack",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cdCommand(cmd, client.CdCommandRefresh, args, global.Client)
 	},
 }
 
 var cdCancelCmd = &cobra.Command{
-	Use:         "cancel [PROJECT/STACK...]",
-	Annotations: authNeededAlways, // need subscription
-	Short:       "Cancel the current CD operation",
-	Args:        cobra.MinimumNArgs(1),
+	Use:   "cancel [PROJECT/STACK...]",
+	Short: "Cancel the current CD operation",
+	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cdCommand(cmd, client.CdCommandCancel, args, global.Client)
 	},
 }
 
 var cdOutputsCmd = &cobra.Command{
-	Use:         "outputs [PROJECT/STACK...]",
-	Annotations: authNeededAlways, // need subscription
-	Short:       "Get the outputs of the service stack",
-	Args:        cobra.MinimumNArgs(1),
+	Use:   "outputs [PROJECT/STACK...]",
+	Short: "Get the outputs of the service stack",
+	Args:  cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cdCommand(cmd, client.CdCommandOutputs, args, global.Client)
 	},
@@ -179,10 +174,9 @@ var cdListCmd = &cobra.Command{
 }
 
 var cdPreviewCmd = &cobra.Command{
-	Use:         "preview",
-	Args:        cobra.NoArgs,
-	Annotations: authNeededAlways, // FIXME: because it still needs a delegated domain
-	Short:       "Preview the changes that will be made by the CD task",
+	Use:   "preview",
+	Args:  cobra.NoArgs,
+	Short: "Preview the changes that will be made by the CD task",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 
@@ -211,12 +205,11 @@ var cdPreviewCmd = &cobra.Command{
 }
 
 var cdInstallCmd = &cobra.Command{
-	Use:         "install",
-	Aliases:     []string{"setup"},
-	Args:        cobra.NoArgs,
-	Annotations: authNeededAlways,
-	Short:       "Install the CD resources into the cluster",
-	Hidden:      true, // users shouldn't have to run this manually, because it's done on deploy
+	Use:     "install",
+	Aliases: []string{"setup"},
+	Args:    cobra.NoArgs,
+	Short:   "Install the CD resources into the cluster",
+	Hidden:  true, // users shouldn't have to run this manually, because it's done on deploy
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 
@@ -243,11 +236,10 @@ var cdInstallCmd = &cobra.Command{
 }
 
 var cdCloudformationCmd = &cobra.Command{
-	Use:         "cloudformation",
-	Short:       "CloudFormation template related commands",
-	Annotations: authNeededAlways,
-	Args:        cobra.NoArgs,
-	Hidden:      true,
+	Use:    "cloudformation",
+	Short:  "CloudFormation template related commands",
+	Args:   cobra.NoArgs,
+	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		provider := aws.NewByocProvider(cmd.Context(), global.Client.GetTenantName(), global.Stack.Name)
 

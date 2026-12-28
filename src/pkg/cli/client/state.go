@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -20,8 +19,7 @@ var (
 )
 
 type State struct {
-	AnonID          string
-	TermsAcceptedAt time.Time
+	AnonID string
 }
 
 func initState(path string) State {
@@ -49,27 +47,7 @@ func (state State) write(path string) error {
 	}
 }
 
-func (state *State) acceptTerms() error {
-	state.TermsAcceptedAt = time.Now()
-	return state.write(statePath)
-}
-
-func (state State) termsAccepted() bool {
-	// Consider the terms accepted if the timestamp is within the last 24 hours
-	return time.Since(state.TermsAcceptedAt) < 24*time.Hour
-}
-
 func GetAnonID() string {
 	ensureState()
 	return state.AnonID
-}
-
-func AcceptTerms() error {
-	ensureState()
-	return state.acceptTerms()
-}
-
-func TermsAccepted() bool {
-	ensureState()
-	return state.termsAccepted()
 }
