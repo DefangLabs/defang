@@ -15,7 +15,7 @@ Run `defang --version` to confirm the CLI is installed. If it is not found, inst
 
 ## Step 2: Authenticate
 
-Run `defang whoami` to check if the user is already logged in. If not, run `defang login` and wait for authentication to complete.
+Defang has no login of its own: it uses the user's cloud credentials (eg. `aws configure`, `gcloud auth login`, `az login`). Run `defang whoami` to check which provider, region and tenant will be used.
 
 ## Step 3: Find or Create a compose.yaml file
 
