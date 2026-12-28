@@ -18,7 +18,6 @@ You can run `/defang:deploy`, or just ask in your own words, for example "deploy
 
 ## What you need
 
-- A Defang account. The skill runs `defang login`, which opens a sign-in link in your browser.
 - Access to the cloud account you want to deploy into (AWS, Google Cloud or Azure), set up the way that cloud's own tools expect.
 - The Defang CLI. If it is missing, the skill installs it with `npm install -g defang`, Homebrew or the install script.
 

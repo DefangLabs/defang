@@ -16,7 +16,7 @@ If you installed defang for the first time, run `/reload-plugins` to activate th
 
 ## Step 2: Authenticate
 
-Run `defang whoami` to check if the user is already logged in. If not, run `defang login` and wait for authentication to complete.
+Defang has no login of its own: it uses the user's cloud credentials (eg. `aws configure`, `gcloud auth application-default login`, `az login`). Run `defang --verbose whoami` to check which provider, region and tenant will be used.
 
 ## Step 3: Find or Create a compose.yaml file
 

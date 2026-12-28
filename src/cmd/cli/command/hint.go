@@ -54,9 +54,6 @@ func printDefangHint(hint string, cmds ...string) {
 	} else if providerFlag := RootCmd.Flag("provider"); providerFlag != nil && providerFlag.Changed {
 		executable += " --provider=" + providerFlag.Value.String()
 	}
-	if clusterFlag := RootCmd.Flag("cluster"); clusterFlag != nil && clusterFlag.Changed {
-		executable += " --cluster=" + clusterFlag.Value.String()
-	}
 	if workspaceFlag := RootCmd.Flag("workspace"); workspaceFlag != nil && workspaceFlag.Changed {
 		executable += " --workspace=" + workspaceFlag.Value.String()
 	}
