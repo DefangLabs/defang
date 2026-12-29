@@ -45,5 +45,11 @@
     "tsx": "^4.19.3",
     "typescript": "^6.0.2"
   },
-  "main": "./bin/cli.js"
+  "main": "./bin/cli.js",
+  "overrides": {
+    "mocha": {
+      "glob": "^14.0.8",
+      "minimatch": "^11.0.8"
+    }
+  }
 }
