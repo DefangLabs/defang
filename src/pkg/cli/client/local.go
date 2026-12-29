@@ -56,8 +56,11 @@ func (LocalFabric) CanIUse(_ context.Context, req *defangv1.CanIUseRequest) (*de
 	return &defangv1.CanIUseResponse{CdImage: cdImage, Gpu: true, AllowScaling: true}, nil
 }
 
+// There are no delegated *.defang.app subdomains: they needed a backend that can write the Defang-owned
+// defang.app zone. The zone is empty, which providers treat as "do not delegate", so creating the
+// delegation is a no-op, and so is deleting it. A service's own `domainname:` is unaffected.
 func (LocalFabric) CreateDelegateSubdomainZone(context.Context, *defangv1.DelegateSubdomainZoneRequest) (*defangv1.DelegateSubdomainZoneResponse, error) {
-	return nil, ErrLocalFabric
+	return &defangv1.DelegateSubdomainZoneResponse{}, nil
 }
 
 func (LocalFabric) DeleteSubdomainZone(context.Context, *defangv1.DeleteSubdomainZoneRequest) error {
@@ -69,7 +72,7 @@ func (LocalFabric) Estimate(context.Context, *defangv1.EstimateRequest) (*defang
 }
 
 func (LocalFabric) GetDelegateSubdomainZone(context.Context, *defangv1.GetDelegateSubdomainZoneRequest) (*defangv1.DelegateSubdomainZoneResponse, error) {
-	return nil, ErrLocalFabric
+	return &defangv1.DelegateSubdomainZoneResponse{}, nil
 }
 
 func (LocalFabric) GetRecipe(context.Context, *defangv1.GetRecipeRequest) (*defangv1.GetRecipeResponse, error) {

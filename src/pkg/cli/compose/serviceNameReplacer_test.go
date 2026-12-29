@@ -3,7 +3,10 @@ package compose
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/DefangLabs/defang/src/pkg/cli/client"
@@ -180,8 +183,60 @@ func TestMakeServiceNameRegex(t *testing.T) {
 		{"ingress-service", "ingress-service.project1.tenant2.defang.app"},
 	}
 	for _, tt := range tdt {
-		if got := s.replaceServiceNameWithDNS(tt.value); got != tt.expected {
+		if got := s.replaceServiceNameWithDNS(tt.value, EnvironmentVars); got != tt.expected {
 			t.Errorf("makeServiceNameRegex(%q) expected %s, got: %s", tt.value, tt.expected, got)
 		}
+	}
+}
+
+// unsupportedPublicDNSProvider mimics a BYOC provider: it has no delegated
+// subdomain, so a service's public hostname is only known after the deploy.
+type unsupportedPublicDNSProvider struct {
+	serviceNameReplacerMockProvider
+}
+
+func (unsupportedPublicDNSProvider) UpdateShardDomain(context.Context) error {
+	return fmt.Errorf("UpdateShardDomain: %w", errors.ErrUnsupported)
+}
+
+func TestServiceNameReplacerPublicDNSUnsupported(t *testing.T) {
+	prevTerm := term.DefaultTerm
+	var out, errBuf bytes.Buffer
+	term.DefaultTerm = term.NewTerm(os.Stdin, &out, &errBuf)
+	t.Cleanup(func() { term.DefaultTerm = prevTerm })
+
+	project := &composeTypes.Project{
+		Name: "proj",
+		Services: composeTypes.Services{
+			"web": composeTypes.ServiceConfig{
+				Name:  "web",
+				Ports: []composeTypes.ServicePortConfig{{Mode: "ingress", Target: 80}},
+			},
+		},
+	}
+	replacer := NewServiceNameReplacer(t.Context(), unsupportedPublicDNSProvider{}, project)
+	secretValue := "https://alice:s3cr3t@web/"
+	buildGot := replacer.ReplaceServiceNameWithDNS("api", "API_URL", secretValue, BuildArgs)
+	if buildGot != secretValue {
+		t.Errorf("build argument should be left alone, got %q", buildGot)
+	}
+	if !strings.Contains(errBuf.String()+out.String(), "build argument references this public service") {
+		t.Errorf("expected a build-argument specific warning: %q", errBuf.String()+out.String())
+	}
+	if strings.Contains(errBuf.String()+out.String(), "s3cr3t") {
+		t.Errorf("warning must not print the value: %q", errBuf.String()+out.String())
+	}
+	got := replacer.ReplaceServiceNameWithDNS("api", "WEB_URL", "web", EnvironmentVars)
+	if got != "web" {
+		t.Errorf("value should be left alone, got %q", got)
+	}
+	if !term.HadWarnings() {
+		t.Fatal("expected a warning")
+	}
+	if strings.Contains(errBuf.String()+out.String(), "defang login") {
+		t.Errorf("warning should not tell a BYOC user to log in: %q", errBuf.String()+out.String())
+	}
+	if !strings.Contains(errBuf.String()+out.String(), "assigns when it is deployed") {
+		t.Errorf("warning should explain the hostname is assigned at deploy time: %q", errBuf.String()+out.String())
 	}
 }

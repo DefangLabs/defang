@@ -718,6 +718,9 @@ func (e ConflictDelegateDomainError) Error() string {
 }
 
 func (b *ByocGcp) PrepareDomainDelegation(ctx context.Context, req client.PrepareDomainDelegationRequest) (*client.PrepareDomainDelegationResponse, error) {
+	if req.DelegateDomain == "" {
+		return nil, nil // no delegate domain: services get Cloud Run's own https hostname
+	}
 	term.Debugf("Preparing domain delegation for %s", req.DelegateDomain)
 	name := "defang-" + dns.SafeLabel(req.DelegateDomain)
 	if zone, err := b.driver.EnsureDNSZoneExists(ctx, name, req.DelegateDomain, "defang delegate domain"); err != nil {
