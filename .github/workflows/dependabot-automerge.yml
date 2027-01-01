@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Fetch dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@ecfb3c2e9944823a24368c5e2685261643b8c004 # v3
+        uses: dependabot/fetch-metadata@c26ac18a957ab6ad103be488bafcca0f9c222a18 # v3
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
 
